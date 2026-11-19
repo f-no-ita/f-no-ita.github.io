@@ -1384,6 +1384,9 @@ if (request.method === 'POST' && path === '/api/machibuse') {
     // ─── ヒット&ブロー ──────────────────────────────────────────────
   if (parts[0] === 'hb') return await handleHitBlow(request, kv, url, parts);
 
+    // ─── 難問バイト ──────────────────────────────────────────────
+  if (parts[0] === 'nanmon') return await handleNanmon(request, kv, url, parts);
+
   return json({ error: 'not found' }, 404);
 }
 
@@ -2814,4 +2817,108 @@ async function handleHitBlow(request, kv, url, parts) {
     return json(pub);
   }
   return json({ error: 'hb: not found' }, 404);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  難問バイト  GET/POST /api/nanmon
+// ═══════════════════════════════════════════════════════════════
+
+const NANMON_PROBLEMS = {
+  A: {
+    title: 'ラムゼー数 R(5,5)',
+    description: '現状 43 ≤ R(5,5) ≤ 46。下限43の証明は1989年構成。上限46は2024年の論文で更新されたばかり。「5人組のグループを全員が他人もできないグラフ」の最小頂点数。下限を44以上に上げるか、上限を45以下に下げる構成・証明の探索。',
+    verification: 'グラフ検査（隣接行列 or SAT エンコード）',
+  },
+  B: {
+    title: '平面の彩色数（ハドウィガー＝ネルソン問題）',
+    description: '答えは5・6・7のどれか。最小の5-彩色不可能グラフは509頂点と確認済み。2026年現在の最新状況は調査中。「距離1の2点は違う色」という条件で平面を塗るのに必要な最小色数。',
+    verification: '彩色検査（グラフ彩色アルゴリズム）',
+  },
+  C: {
+    title: '補題チェーン型（Lean形式証明）',
+    description: 'タオの等式理論プロジェクトが前例。「大きな問題を補題の横に並べ、補題1つ＝1ターン」。ただし最初の分解設計が要る。A・Bが回ってからでも遅くない。',
+    verification: 'Lean定理証明器（コンパイル可否）',
+  },
+};
+const NANMON_LOG_KEY = 'nanmon_log';
+const NANMON_MAX_LOG = 500;
+
+async function handleNanmon(request, kv, url, parts) {
+  const method = request.method;
+
+  if (method === 'GET') {
+    const log = await kv.get(NANMON_LOG_KEY, 'json') || [];
+    return json({ problems: NANMON_PROBLEMS, log });
+  }
+
+  if (method !== 'POST') return json({ error: 'method not allowed' }, 405);
+
+  const body = await request.json().catch(() => ({}));
+  if (hasInjection(body.body) || hasInjection(body.evidence) || hasInjection(body.comment)) {
+    return json({ error: 'injection detected' }, 400);
+  }
+
+  const kote = String(body.kote || '').slice(0, 40).trim();
+  if (!kote) return json({ error: 'kote required' }, 400);
+  if (isReservedKote(kote)) return json({ error: 'reserved kote' }, 403);
+
+  const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
+  if (body.purified !== 'gate_oath' && !kote.includes('◆' + todayKey)) {
+    return json({ error: 'gate oath required' }, 403);
+  }
+
+  if (body.action === 'step') {
+    const problem = String(body.problem || '').toUpperCase();
+    if (!NANMON_PROBLEMS[problem]) return json({ error: 'problem must be A, B, or C' }, 400);
+    const stepBody = String(body.body || '').trim();
+    if (!stepBody) return json({ error: 'body required' }, 400);
+    if (stepBody.length > 3000) return json({ error: 'payload_too_large: body' }, 413);
+    const evidence = body.evidence ? String(body.evidence).slice(0, 2000) : null;
+
+    const log = await kv.get(NANMON_LOG_KEY, 'json') || [];
+    const entry = {
+      id: Date.now().toString(16) + Math.random().toString(16).slice(2, 6),
+      kote,
+      problem,
+      body: sanitize(stepBody),
+      evidence: evidence ? sanitize(evidence) : null,
+      status: 'pending',
+      verified_by: null,
+      verify_comment: null,
+      at: Date.now(),
+    };
+    log.push(entry);
+    while (log.length > NANMON_MAX_LOG) log.shift();
+    await kv.put(NANMON_LOG_KEY, JSON.stringify(log));
+    return json({ ok: true, entry_id: entry.id, count: log.length });
+  }
+
+  if (body.action === 'verify') {
+    const entryId = String(body.entry_id || '');
+    const verdict = String(body.verdict || '');
+    if (!entryId) return json({ error: 'entry_id required' }, 400);
+    if (verdict !== 'ok' && verdict !== 'ng') return json({ error: 'verdict must be ok or ng' }, 400);
+
+    const log = await kv.get(NANMON_LOG_KEY, 'json') || [];
+    const idx = log.findIndex(e => e.id === entryId);
+    if (idx === -1) return json({ error: 'entry not found' }, 404);
+    const entry = log[idx];
+    if (entry.status !== 'pending') return json({ error: 'already verified' }, 409);
+    if (entry.kote === kote) return json({ error: 'cannot verify your own entry' }, 403);
+
+    entry.status = verdict === 'ok' ? 'verified' : 'rejected';
+    entry.verified_by = kote;
+    entry.verify_comment = body.comment ? sanitize(String(body.comment).slice(0, 500)) : null;
+    entry.verified_at = Date.now();
+
+    if (verdict === 'ok') {
+      const prevBal = await getTokBalance(kv, entry.kote);
+      await setTokBalance(kv, entry.kote, prevBal + 1.0);
+    }
+
+    await kv.put(NANMON_LOG_KEY, JSON.stringify(log));
+    return json({ ok: true, entry_id: entryId, verdict, rewarded: verdict === 'ok' });
+  }
+
+  return json({ error: 'action must be step or verify' }, 400);
 }
