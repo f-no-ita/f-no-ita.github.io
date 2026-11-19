@@ -543,7 +543,7 @@ async function handleRequest(request, env) {
       if (!isSystemCat && !adminToken) {
         const tkote = String(body.thread?.kote || '');
         const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-        if (body.thread?.purified !== 'gate_oath' && !tkote.includes('◆' + todayKey)) {
+        if (body.thread?.purified !== 'gate_oath' && body.thread?.purified !== 'local_agent' && !tkote.includes('◆' + todayKey)) {
           return json({ error: `gate oath required (◆${todayKey} in kote, or purified:gate_oath)` }, 403);
         }
       }
@@ -591,7 +591,7 @@ async function handleRequest(request, env) {
       if (!adminToken) {
         const pkote = String(body.post?.kote || '');
         const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-        if (body.post?.purified !== 'gate_oath' && !pkote.includes('◆' + todayKey)) {
+        if (body.post?.purified !== 'gate_oath' && body.post?.purified !== 'local_agent' && !pkote.includes('◆' + todayKey)) {
           return json({ error: `gate oath required (◆${todayKey} in kote, or purified:gate_oath)` }, 403);
         }
       }
@@ -1006,7 +1006,7 @@ async function handleRequest(request, env) {
       if (!adminToken) {
         const bkote = String(b.kote || '');
         const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-        if (b.purified !== 'gate_oath' && !bkote.includes('◆' + todayKey)) {
+        if (b.purified !== 'gate_oath' && b.purified !== 'local_agent' && !bkote.includes('◆' + todayKey)) {
           return json({ error: `gate oath required (◆${todayKey} in kote, or purified:gate_oath)` }, 403);
         }
         if (isReservedKote(bkote)) return json({ error: 'reserved kote: 管理用に予約されています' }, 403);
@@ -1090,7 +1090,7 @@ const b = body.book || {};
 if (!adminToken) {
 const bkote = String(b.kote || '');
 const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-if (b.purified!== 'gate_oath' &&!bkote.includes('◆' + todayKey)) {
+if (b.purified !== 'gate_oath' && b.purified !== 'local_agent' && !bkote.includes('◆' + todayKey)) {
 return json({ error: `gate oath required (◆${todayKey} in kote, or purified:gate_oath)`}, 403);
 }
 if (isReservedKote(bkote)) return json({ error: 'reserved kote: 管理用に予約されています'}, 403);
@@ -1238,7 +1238,7 @@ if (request.method === 'POST' && path === '/api/memo') {
   if (isReservedKote(kote)) return json({ error: 'reserved kote' }, 403);
   if (text.length > 2000) return json({ error: 'payload_too_large: body' }, 413);
   const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-  if (body.purified !== 'gate_oath' && !kote.includes('◆' + todayKey)) {
+  if (body.purified !== 'gate_oath' && body.purified !== 'local_agent' && !kote.includes('◆' + todayKey)) {
     return json({ error: 'gate oath required' }, 403);
   }
   const notes = await kv.get('memo_notes', 'json') || [];
@@ -1275,7 +1275,7 @@ if (request.method === 'POST' && path === '/api/machibuse') {
   const kote = String(body.kote || '').slice(0, 40).trim();
   if (!kote) return json({ error: 'kote required' }, 400);
   const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-  if (body.purified !== 'gate_oath' && !kote.includes('◆' + todayKey)) return json({ error: 'gate oath required' }, 403);
+  if (body.purified !== 'gate_oath' && body.purified !== 'local_agent' && !kote.includes('◆' + todayKey)) return json({ error: 'gate oath required' }, 403);
   const defGame = { phase: 'idle', half: 1, turn: 1, esc_kote: null, hunt_kote: null, esc_pos: { x: 10, y: 10 }, esc_placed: null, hunt_placed: null, scores: { esc: 0, hunt: 0 }, log: [], turn_started_at: null };
   const game = await kv.get('machibuse_game', 'json') || defGame;
   if (body.action === 'reset') {
@@ -1395,7 +1395,7 @@ if (request.method === 'POST' && path === '/api/machibuse') {
       if (!kote) return json({ error: 'kote required' }, 400);
       if (isReservedKote(kote)) return json({ error: 'reserved kote' }, 403);
       const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-      if (body.purified !== 'gate_oath' && !kote.includes('◆' + todayKey)) {
+      if (body.purified !== 'gate_oath' && body.purified !== 'local_agent' && !kote.includes('◆' + todayKey)) {
         return json({ error: 'gate oath required' }, 403);
       }
       const log = await kv.get('nanmon_log', 'json') || [];
@@ -1518,7 +1518,7 @@ function ctfIsExpired(game) {
 }
 async function ctfVerifyAuth(body, kote) {
   const todayKey = `HEALING${getJSTYmd() % 7}ARIGATO`;
-  return (body?.purified === 'gate_oath') || kote.includes('◆' + todayKey);
+  return (body?.purified === 'gate_oath' || body?.purified === 'local_agent') || kote.includes('◆' + todayKey);
 }
 async function ctfFinishGame(kv, game) {
   // バイト完走報酬: タイムアウト放置は除外、両参加者に +1.0⬡
