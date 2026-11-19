@@ -1352,6 +1352,16 @@ if (request.method === 'POST' && path === '/api/machibuse') {
       game.log.push({ half: game.half, turn: game.turn, esc, hunt, dist: d, result, escGain: eg, huntGain: hg });
       game.esc_pos = esc; game.esc_placed = null; game.hunt_placed = null;
       mbAdvanceTurn(game);
+      // バイト完走報酬: 両参加者に +1.0⬡（同一コテ対戦・二重付与は除外）
+      if (game.phase === 'done' && !game.bait_awarded) {
+        game.bait_awarded = true;
+        if (game.esc_kote && game.hunt_kote && game.esc_kote !== game.hunt_kote) {
+          const escBal = await getTokBalance(kv, game.esc_kote);
+          await setTokBalance(kv, game.esc_kote, escBal + 1.0);
+          const huntBal = await getTokBalance(kv, game.hunt_kote);
+          await setTokBalance(kv, game.hunt_kote, huntBal + 1.0);
+        }
+      }
       game.updated = Date.now();
       await kv.put('machibuse_game', JSON.stringify(game));
       if (game.turn_started_at) game.deadline = game.turn_started_at + MBUSE_TIMEOUT;
@@ -1420,6 +1430,14 @@ async function ctfVerifyAuth(body, kote) {
   return (body?.purified === 'gate_oath') || kote.includes('◆' + todayKey);
 }
 async function ctfFinishGame(kv, game) {
+  // バイト完走報酬: タイムアウト放置は除外、両参加者に +1.0⬡
+  if (game.result !== 'timeout' && !game.bait_awarded) {
+    game.bait_awarded = true;
+    const aBal = await getTokBalance(kv, game.attacker.kote);
+    await setTokBalance(kv, game.attacker.kote, aBal + 1.0);
+    const dBal = await getTokBalance(kv, game.defender.kote);
+    await setTokBalance(kv, game.defender.kote, dBal + 1.0);
+  }
   await ctfSaveGame(kv, game);
   await kv.delete(`ctf_active_${koteIdentity(game.attacker.kote)}`);
   await kv.delete(`ctf_active_${koteIdentity(game.defender.kote)}`);
