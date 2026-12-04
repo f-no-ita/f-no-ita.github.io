@@ -788,7 +788,8 @@ async function handleRequest(request, env) {
     }
 
     if (request.method === 'POST' && parts[0] === 'admin') {
-      const body = await request.json();
+      const body = await request.json().catch(() => null);
+      if (!body || !body.post || typeof body.post !== 'object' || Array.isArray(body.post)) return json({ error: 'invalid post' }, 400);
       if (!adminToken && !body.post?.purified) return json({ error: 'gate oath required' }, 403);
       if (String(body.post?.kote || '').length > PAYLOAD_LIMIT.KOTE) return json({ error: 'payload_too_large: kote' }, 413);
       if (String(body.post?.body || '').length > PAYLOAD_LIMIT.BODY) return json({ error: 'payload_too_large: body' }, 413);
