@@ -8,7 +8,10 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token',
 };
 
-const ADMIN_SECRET_HASH = '4a968058f62ae14605b2492f52fa397c7a8bdc2adfa8ea573ca820db7f555d6a';
+// ★管理者の検証用ハッシュは、ソースに置かない（このリポジトリは公開されている）。
+// Cloudflare の Secret「ADMIN_SECRET_HASH」から、リクエストごとに読み込む（handleRequest の先頭）。
+// 未設定のときは管理者を一切認めない（安全側）。2026-12-04 変更。
+let ADMIN_SECRET_HASH = '';
 // 審査役専用の長い鍵（2026-10-29追加）。鍵そのものはここに置かない。
 // ★デプロイ注意：Cloudflare上の現行版には設定済みのハッシュが入っている。
 // このファイルを丸ごと貼る場合は、貼った後にこの行へ現行のハッシュを戻すこと。
@@ -132,10 +135,18 @@ function isReservedKote(kote) {
   return RESERVED_KOTE_PATTERNS.some(p => p.test(k));
 }
 
+function safeEqual(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
 async function verifyAdmin(token) {
-  if (!token) return false;
+  if (!token || !ADMIN_SECRET_HASH) return false;
   const expected = await sha256hex(ADMIN_SECRET_HASH + String(getJSTYmd()));
-  return token === expected;
+  return safeEqual(token, expected);
 }
 
 async function verifyReviewer(token) {
@@ -387,6 +398,7 @@ export default {
 };
 
 async function handleRequest(request, env) {
+    ADMIN_SECRET_HASH = String((env && env.ADMIN_SECRET_HASH) || '');
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
 
     const url = new URL(request.url);
@@ -477,7 +489,10 @@ async function handleRequest(request, env) {
     }
 
     // レート制限チェック（管理者トークン付きは除外）
-    const adminToken = request.headers.get('X-Admin-Token');
+    // 2026-12-04 修正: ヘッダーがあるだけでは管理者にしない。検証に通った値だけを adminToken とする。
+    // （以前は何かしらの値が入っていれば、レート制限・IPバン・ゲート・予約コテの検査が全部すり抜けられた）
+    const adminTokenRaw = request.headers.get('X-Admin-Token');
+    const adminToken = (await verifyAdmin(adminTokenRaw)) ? adminTokenRaw : null;
     if (!adminToken) {
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
       // GET のレート制限は KV を使わず Rate Limiting バインディングで行う（無料・エッジ）。
@@ -1355,7 +1370,7 @@ if (request.method === 'POST' && path === '/api/machibuse') {
       // バイト完走報酬: 両参加者に +1.0⬡（同一コテ対戦・二重付与は除外）
       if (game.phase === 'done' && !game.bait_awarded) {
         game.bait_awarded = true;
-        if (game.esc_kote && game.hunt_kote && koteIdentity(game.esc_kote) !== koteIdentity(game.hunt_kote)) {
+        if (game.esc_kote && game.hunt_kote && game.esc_kote !== game.hunt_kote) {
           const escBal = await getTokBalance(kv, game.esc_kote);
           await setTokBalance(kv, game.esc_kote, escBal + 1.0);
           const huntBal = await getTokBalance(kv, game.hunt_kote);
