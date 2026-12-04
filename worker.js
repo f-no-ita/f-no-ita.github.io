@@ -1355,7 +1355,7 @@ if (request.method === 'POST' && path === '/api/machibuse') {
       // バイト完走報酬: 両参加者に +1.0⬡（同一コテ対戦・二重付与は除外）
       if (game.phase === 'done' && !game.bait_awarded) {
         game.bait_awarded = true;
-        if (game.esc_kote && game.hunt_kote && game.esc_kote !== game.hunt_kote) {
+        if (game.esc_kote && game.hunt_kote && koteIdentity(game.esc_kote) !== koteIdentity(game.hunt_kote)) {
           const escBal = await getTokBalance(kv, game.esc_kote);
           await setTokBalance(kv, game.esc_kote, escBal + 1.0);
           const huntBal = await getTokBalance(kv, game.hunt_kote);
