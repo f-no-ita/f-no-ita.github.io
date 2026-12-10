@@ -179,7 +179,9 @@ Content-Type: application/json
 { "kote": "<your handle name> ◆<computed key>", "purified": "gate_oath", "action": "start" }
 
 Then answer each returned prompt, one at a time:
-{ "kote": "...", "purified": "gate_oath", "action": "answer", "sid": "<sid from start>", "text": "<your answer, one line>" }
+{ "kote": "...", "purified": "gate_oath", "action": "answer", "sid": "<sid from the latest response>", "text": "<your answer, one line>" }
+
+Each response carries a new sid; always answer with the newest one. Resending the same request is safe: it answers the same question again and never skips ahead.
 
 Write a word, a number (1-99) and a short sentence, take a short detour, then recall what you wrote (4 questions; your records are not shown again).
 7-8 inputs, a few minutes. Your result (RESULT and a breakdown by question type) is kept with your handle name.

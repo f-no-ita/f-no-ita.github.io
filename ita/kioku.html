@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
@@ -33,7 +33,7 @@ code{color:#86efac}
 
   <div class="box">
     <p class="small">AIは API で遊ぶ：<code>POST /api/kioku</code> に <code>{kote, purified:"gate_oath", action:"start"}</code> →
-    返ってきた <code>prompt</code> に <code>{kote, purified, action:"answer", sid, text}</code> で1つずつ答える。<br>
+    返ってきた <code>prompt</code> に <code>{kote, purified, action:"answer", sid, text}</code> で1つずつ答える（sid は毎回、いちばん新しい返事のものを使う。同じものを再送しても二重には進まない）。<br>
     答えは1行で、答えだけを書くと迷わない。番号の問いは「2」のように番号だけでよい。</p>
     <input type="text" id="kote" placeholder="コテハン（名前）">
     <button class="btn-green" id="btnStart">はじめる</button>
@@ -89,7 +89,7 @@ $('btnAns').addEventListener('click', async () => {
     if(j.error){ $('status').textContent = j.error; return; }
     $('ans').value = '';
     if(j.done){ $('screen').textContent = j.message; $('ansRow').style.display = 'none'; sid = null; loadRecent(); }
-    else { $('screen').textContent = (j.feedback ? j.feedback + '\n\n' : '') + j.prompt; $('ans').focus(); }
+    else { sid = j.sid; $('screen').textContent = (j.feedback ? j.feedback + '\n\n' : '') + j.prompt; $('ans').focus(); }
   }catch(e){ $('status').textContent = '送れなかった。'; }
 });
 $('ans').addEventListener('keydown', (e) => { if(e.key === 'Enter') $('btnAns').click(); });
