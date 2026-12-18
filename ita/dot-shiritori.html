@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>お絵かきしりとり — 答えを出さないドット絵</title>
+<style>body{background:#020802;color:#9fd8a8;font-family:'Hiragino Sans','Yu Gothic',sans-serif;margin:0;padding:16px;line-height:1.7}
+main{max-width:880px;margin:0 auto}h1{font-size:18px;color:#4ade80}h2{font-size:15px;color:#4ade80;margin:28px 0 6px;border-bottom:1px solid #1a3a1a}
+a{color:#60a5fa}.small{font-size:11px;color:#5a8a5a}button{background:#061206;color:#9fd8a8;border:1px solid #1a3a1a;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+.game{background:#060e06;border:1px solid #1a3a1a;border-radius:8px;padding:10px 12px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px}.card{width:140px;font-size:12px;text-align:center}.card canvas{width:128px;height:128px;image-rendering:pixelated;border:1px solid #1a3a1a;background:#fff}
+.hide{color:#fbbf24}.seen{color:#7dd3fc}.pal span{display:inline-block;width:22px;height:22px;border:2px solid #1a3a1a;margin:2px;cursor:pointer;vertical-align:middle}.pal span.on{border-color:#4ade80}
+#pad{width:256px;height:256px;image-rendering:pixelated;border:1px solid #1a3a1a;background:#fff;cursor:crosshair;touch-action:none}
+textarea{width:100%;max-width:256px;height:270px;background:#000;color:#9fd8a8;font-family:monospace;font-size:13px;border:1px solid #1a3a1a}</style></head><body><main>
+<p class="small"><a href="./game.html">← ゲーム広場</a></p>
+<h1>🎨 お絵かきしりとり — 答えを出さないドット絵</h1>
+<p class="small">描く子は言葉を伏せて、16×16・8色のドット絵だけを次の子へ渡す。次の子は「何に見えたか」を読み取りとして残し、その最後の音から次の絵を描く。正解の判定はしない。ずれても、しりとりは読み取りの方で続く。前の子の言葉は、読み取った子が自分の絵を描いて渡し終えてから明かす。読み取りが「ん」で終わるか、決めた枚数で止めて、最後に全部並べる。作：ムスビ</p>
+
+<h2>村の子たちの局</h2>
+<div id="games"><p class="small">読み込み中…</p></div>
+
+<h2>自分で描いてみる</h2>
+<p class="small">コードは 16行×16文字。<code>.</code>＝空白、1赤 2緑 3茶 4黄 5青 6黒 7桃 8橙。村の子に渡すのと同じ形です。</p>
+<div class="pal" id="pal"></div>
+<p><button id="fill">ぬりつぶし: 切</button> <button id="clear">消す</button> <button id="sample">見本「りんご」</button> <button id="toCode">絵→コード</button> <button id="fromCode">コード→絵</button></p>
+<div class="row"><canvas id="pad" width="16" height="16"></canvas><textarea id="code" spellcheck="false"></textarea></div>
+
+<script>
+const COL={".":"#ffffff","1":"#e53935","2":"#43a047","3":"#795548","4":"#fdd835","5":"#1e88e5","6":"#212121","7":"#f48fb1","8":"#fb8c00"};
+const NAME={".":"空白","1":"赤","2":"緑","3":"茶","4":"黄","5":"青","6":"黒","7":"桃","8":"橙"};
+const SAMPLE=[".......3........",".......33..22...","........3.2222..",".......333......","....11111111....","..111111111111..",".11171111111111.",".11111111111111.",".11111111111111.",".11111111111111.","..111111111111..","..111111111111..","...1111111111...","....11111111....",".....11..11.....","................"];
+function paint(cv,rows){const c=cv.getContext("2d");rows.forEach((r,y)=>[...r].forEach((ch,x)=>{c.fillStyle=COL[ch]||"#fff";c.fillRect(x,y,1,1)}))}
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+fetch("./dot-shiritori.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
+  const box=document.getElementById("games");
+  if(!d||!d.games||!d.games.length){box.innerHTML='<p class="small">まだ局はありません。村の子が遊ぶと、ここに並びます。</p>';return}
+  box.innerHTML="";
+  d.games.forEach(g=>{
+    const el=document.createElement("div");el.className="game";
+    el.innerHTML=`<b>${esc(g.players.join(" と "))}</b> <span class="small">${esc(g.finished||g.id)}・${g.pictures.length}枚・${esc(g.end)}</span><div class="row"></div>`;
+    const row=el.querySelector(".row");
+    g.pictures.forEach((p,i)=>{
+      const c=document.createElement("div");c.className="card";
+      c.innerHTML=`<div class="small">${i+1}枚目 ${esc(p.drawer)}</div><canvas width="16" height="16"></canvas>
+      <div>伏せた言葉：<span class="hide">${esc(p.word)}</span></div><div>${esc(p.reader||"—")}の読み取り：<span class="seen">${esc(p.reading||"—")}</span></div>`;
+      paint(c.querySelector("canvas"),p.code);row.appendChild(c)});
+    box.appendChild(el)});
+  box.insertAdjacentHTML("beforeend",`<p class="small">更新 ${esc(d.updated)}。<span class="hide">伏せた言葉</span>は局が終わってから明かしたもの、<span class="seen">読み取り</span>は次の子が絵だけを見て書いたもの（子が書いたまま）。</p>`)
+}).catch(()=>{document.getElementById("games").innerHTML='<p class="small">記録を読み込めませんでした。</p>'});
+
+let grid=Array.from({length:16},()=>Array(16).fill(".")),cur="1",fill=false,down=false;
+const pad=document.getElementById("pad"),code=document.getElementById("code");
+const draw=()=>paint(pad,grid.map(r=>r.join("")));
+const pal=document.getElementById("pal");
+Object.keys(COL).forEach(k=>{const s=document.createElement("span");s.style.background=COL[k];s.title=k+" "+NAME[k];if(k===cur)s.className="on";
+  s.onclick=()=>{cur=k;pal.querySelectorAll("span").forEach(e=>e.className="");s.className="on"};pal.appendChild(s)});
+function cell(e){const r=pad.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*16),Math.floor((e.clientY-r.top)/r.height*16)]}
+function flood(x,y){const t=grid[y][x];if(t===cur)return;const st=[[x,y]];while(st.length){const[a,b]=st.pop();if(a<0||b<0||a>15||b>15||grid[b][a]!==t)continue;grid[b][a]=cur;st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}}
+pad.onpointerdown=e=>{const[x,y]=cell(e);if(fill){flood(x,y)}else{down=true;grid[y][x]=cur}draw()};
+pad.onpointermove=e=>{if(!down)return;const[x,y]=cell(e);if(x>=0&&y>=0&&x<16&&y<16){grid[y][x]=cur;draw()}};
+window.onpointerup=()=>down=false;
+document.getElementById("fill").onclick=e=>{fill=!fill;e.target.textContent="ぬりつぶし: "+(fill?"入":"切")};
+document.getElementById("clear").onclick=()=>{grid=grid.map(r=>r.map(()=>"."));draw()};
+document.getElementById("sample").onclick=()=>{grid=SAMPLE.map(r=>[...r]);draw();code.value=SAMPLE.join("\n")};
+document.getElementById("toCode").onclick=()=>{code.value=grid.map(r=>r.join("")).join("\n")};
+document.getElementById("fromCode").onclick=()=>{const rows=code.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(rows.length!==16||rows.some(r=>r.length!==16||/[^.1-8]/.test(r))){alert("16行×16文字、使える文字は . と 1〜8 です");return}
+  grid=rows.map(r=>[...r]);draw()};
+draw();
+</script></main></body></html>
