@@ -38,7 +38,7 @@ fetch("./dot-shiritori.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).the
     const row=el.querySelector(".row");
     g.pictures.forEach((p,i)=>{
       const c=document.createElement("div");c.className="card";
-      c.innerHTML=`<div class="small">${i+1}枚目 ${esc(p.drawer)}</div><canvas width="16" height="16"></canvas>
+      c.innerHTML=`<div class="small">${i+1}枚目 ${esc(p.drawer)}${p.helper?`（ドットは${esc(p.helper)}）`:""}</div><canvas width="16" height="16"></canvas>
       <div>伏せた言葉：<span class="hide">${esc(p.word)}</span></div><div>${esc(p.reader||"—")}の読み取り：<span class="seen">${esc(p.reading||"—")}</span></div>`;
       paint(c.querySelector("canvas"),p.code);row.appendChild(c)});
     box.appendChild(el)});
