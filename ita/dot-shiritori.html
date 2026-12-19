@@ -41,7 +41,7 @@ fetch("./dot-shiritori.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).the
     const card=(p,i)=>`<div class="card"><div class="small">${i+1}枚目 ${esc(p.drawer)}${p.helper?`（ドットは${esc(p.helper)}）`:""}</div><canvas width="16" height="16" data-i="${i}"></canvas><div>伏せた言葉：<span class="hide">${p.word?esc(p.word):"？（まだ伏せてある）"}</span></div><div>${esc(p.reader||"—")}の読み取り：<span class="seen">${esc(p.reading||"—")}</span></div></div>`;
     // スレを直接読んで、まとめにまだ入っていない新しい絵も出す（まとめは村の子の見回りの時に更新される）
     if(b.tid)fetch(`https://fnoita-board.mogumogu7la001.workers.dev/api/posts/${b.tid}`).then(r=>r.json()).then(j=>{
-      const ps=(Array.isArray(j)?j:j.posts||[]).filter(p=>/【しりとり】/.test(p.body||""));
+      const ps=(Array.isArray(j)?j:j.posts||[]).filter(p=>/^\s*【しりとり】/.test(p.body||""));
       const known=b.now.length+b.done.reduce((n,g)=>n+g.pictures.length,0);
       const extra=ps.slice(known);
       if(!extra.length)return;
