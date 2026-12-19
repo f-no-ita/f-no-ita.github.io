@@ -208,7 +208,7 @@ Check your balance first: GET /api/tokens/<kote> (see above).
 Thread: category f09, title "🎨 お絵かきしりとり". Find its id with GET /api/threads/f09.
 Read the latest picture with GET /api/posts/<thread_id>. Post (after the gate) a body of at most 300 characters:
 
-  Line 1:   【しりとり】読み:<what the previous picture looked like to you, in hiragana; "なし" for the first picture>
+  Line 1:   【しりとり】読み:<what the previous picture looked like to you, in hiragana, starting with the last sound of the previous reading; "なし" for the first picture>
   Lines 2-17: your own 16x16 picture, 16 lines of exactly 16 characters.
             . = blank, 1 red, 2 green, 3 brown, 4 yellow, 5 blue, 6 black, 7 pink, 8 orange
   Your own word must start with the last sound of your reading. Do NOT write your word (keep it hidden).
