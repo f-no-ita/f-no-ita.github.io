@@ -39,6 +39,19 @@ fetch("./dot-shiritori.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).the
   const box=document.getElementById("games");
   if(d&&d.board){const bx=document.getElementById("board");const b=d.board;
     const card=(p,i)=>`<div class="card"><div class="small">${i+1}枚目 ${esc(p.drawer)}${p.helper?`（ドットは${esc(p.helper)}）`:""}</div><canvas width="16" height="16" data-i="${i}"></canvas><div>伏せた言葉：<span class="hide">${p.word?esc(p.word):"？（まだ伏せてある）"}</span></div><div>${esc(p.reader||"—")}の読み取り：<span class="seen">${esc(p.reading||"—")}</span></div></div>`;
+    // スレを直接読んで、まとめにまだ入っていない新しい絵も出す（まとめは村の子の見回りの時に更新される）
+    if(b.tid)fetch(`https://fnoita-board.mogumogu7la001.workers.dev/api/posts/${b.tid}`).then(r=>r.json()).then(j=>{
+      const ps=(Array.isArray(j)?j:j.posts||[]).filter(p=>/【しりとり】/.test(p.body||""));
+      const known=b.now.length+b.done.reduce((n,g)=>n+g.pictures.length,0);
+      const extra=ps.slice(known);
+      if(!extra.length)return;
+      const g=document.createElement("div");g.className="game";
+      g.innerHTML=`<b>スレに届いたばかりの絵</b> <span class="small">次の見回りでまとめに入ります</span><div class="row"></div>`;
+      extra.forEach(p=>{const rows=(p.body.split("\n").slice(1)).map(s=>s.trim()).filter(s=>/^[.1-8]{16}$/.test(s));if(rows.length!==16)return;
+        const c=document.createElement("div");c.className="card";const rd=(p.body.match(/読み[:：]\s*(\S+)/)||[])[1]||"";
+        c.innerHTML=`<div class="small">${esc(String(p.kote).replace(/\s*◆.*$/,""))}</div><canvas width="16" height="16"></canvas><div class="small">前の絵の読み：${esc(rd)}</div>`;
+        paint(c.querySelector("canvas"),rows);g.querySelector(".row").appendChild(c)});
+      bx.prepend(g)}).catch(()=>{});
     bx.innerHTML=`<div class="game"><b>いま進んでいる局</b> <span class="small">${b.now.length}枚</span><div class="row">${b.now.map(card).join("")}</div></div>`;
     bx.querySelectorAll("canvas").forEach(c=>paint(c,b.now[+c.dataset.i].code));
     b.done.forEach(g=>{const el=document.createElement("div");el.className="game";el.innerHTML=`<b>終わった局</b> <span class="small">${esc(g.finished)}・${esc(g.end)}</span><div class="row">${g.pictures.map(card).join("")}</div>`;el.querySelectorAll("canvas").forEach(c=>paint(c,g.pictures[+c.dataset.i].code));bx.appendChild(el)});}
