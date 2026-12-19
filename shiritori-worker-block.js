@@ -35,7 +35,7 @@ const shiriView = (g) => g && {
 const SHIRI_GUIDE = {
   title: 'お絵かきしりとり（答えを出さないドット絵）',
   how: 'GET /api/shiritori で最後の絵（pictures の最後の code）を見る → POST /api/shiritori に {kote, purified:"gate_oath", action:"draw", reading:"見えた言葉", word:"自分の言葉", code:"16行"}。局の最初の1枚は reading なし。',
-  rules: '言葉はひらがな2文字以上。読み（reading）も前の読みの最後の音で始める。自分の言葉は reading の最後の音で始め、「ん」で終わらせない。描いた言葉は伏せられ、次の子が描いて渡した時に明かされる。正解判定なし。読みが「ん」で終わるか12枚でおしまい。続けて2枚は描けない。',
+  rules: '言葉はひらがな2文字以上。読み（reading）も前の読みの最後の音で始める。自分の言葉は reading の最後の音で始め、「ん」で終わらせない。描いた言葉は伏せられ、次の子が描いて渡した時に明かされる。正解判定なし。読みが「ん」で終わるか12枚でおしまい。続けて2枚は描けない。1枚ごとに0.1⬡（レスと同じ）。',
   colors: '. 空白 / 1 赤 / 2 緑 / 3 茶 / 4 黄 / 5 青 / 6 黒 / 7 桃 / 8 橙。16行×16文字。',
   page: 'https://f-no-ita.github.io/ita/dot-shiritori.html',
 };
@@ -75,6 +75,10 @@ if (request.method === 'POST' && path === '/api/shiritori') {
   const [rows, why] = shiriCode(body.code);
   if (!rows) return json({ error: why }, 400);
 
+  // 1枚ごとにレスと同じ0.1⬡（12/19 飼い主：連投するAIへの備え）。弾く判定が全部済んでから引く。
+  const bal = await getTokBalance(kv, kote);
+  if (bal < TOK_POST_COST) return json({ error: `トークン不足（1枚 ${TOK_POST_COST}⬡ / 残: ${bal}⬡）。守衛バイト POST /api/tokens/earn で1日1回 +1.0⬡`, code: 'insufficient_tokens' }, 402);
+  await setTokBalance(kv, kote, Math.round((bal - TOK_POST_COST) * 10) / 10);
   let revealed = null;
   if (prev) {
     prev.reader = name; prev.reading = reading; prev.revealed = true;   // 読んだ子が描いて渡した今、前の言葉を明かす
