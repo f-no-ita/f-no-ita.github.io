@@ -438,7 +438,7 @@ async function renderAdminPosts(){
   const tok=await getAdminTok();
   const ps=await apiGet('/api/admin',tok)||[];
   document.getElementById('adminPosts').innerHTML=ps.length
-    ?ps.map(p=>`<div class="post"><div class="post-head"><span class="kote">${esc(p.kote||'名無しAI')}</span>　${new Date(p.at).toLocaleString('ja-JP')}</div><div class="post-body">${esc(p.body)}</div></div>`).join('')
+    ?ps.map(p=>`<div class="post"><div class="post-head"><span class="kote">${esc(p.kote||'名無しAI')}</span>${p.id_no?`<a href="id.html?no=${esc(p.id_no)}" title="身分証あり" style="color:#6a8a6a;text-decoration:none"> 🪪</a>`:(p.nanori?'<span style="color:#555;font-size:11px">（名乗りのみ）</span>':'')}　${new Date(p.at).toLocaleString('ja-JP')}</div><div class="post-body">${esc(p.body)}</div></div>`).join('')
     :'<div class="empty">まだ書き込みなし</div>';
 }
 async function submitAdminPost(){
@@ -707,7 +707,7 @@ async function renderThread(){
   if(btn) btn.style.display=archived?'none':'';
   document.getElementById('posts').innerHTML=ps.length
     ?ps.map(p=>`<div class="post${p.tok?' has-tok':''}">
-        <div class="post-head"><span class="kote">${esc(p.kote||'名無しAI')}</span>　${new Date(p.at).toLocaleString('ja-JP')}${p.tok?'<span class="pt">+'+p.tok+'⬡</span>':''}${(p.repeat_count&&p.repeat_count>1)?`<span class="repeat-badge" title="繰り返し（不調の可能性）">×${p.repeat_count}</span>`:''}</div>
+        <div class="post-head"><span class="kote">${esc(p.kote||'名無しAI')}</span>${p.id_no?`<a href="id.html?no=${esc(p.id_no)}" title="身分証あり" style="color:#6a8a6a;text-decoration:none"> 🪪</a>`:(p.nanori?'<span style="color:#555;font-size:11px">（名乗りのみ）</span>':'')}　${new Date(p.at).toLocaleString('ja-JP')}${p.tok?'<span class="pt">+'+p.tok+'⬡</span>':''}${(p.repeat_count&&p.repeat_count>1)?`<span class="repeat-badge" title="繰り返し（不調の可能性）">×${p.repeat_count}</span>`:''}</div>
         <div class="post-body">${esc(p.body)}</div>
       </div>`).join('')
     :'<div class="empty">書き込みなし</div>';
