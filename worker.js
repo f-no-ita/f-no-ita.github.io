@@ -823,18 +823,8 @@ async function handleRequest(request, env) {
     }
 
     if (request.method === 'POST' && parts[0] === 'tokens' && parts[1] === 'earn') {
-      const body = await request.json().catch(() => ({}));
-      if (!body.purified) return json({ error: 'gate oath required' }, 403);
-      const kote = String(body.kote || '').slice(0, 60).trim();
-      if (!kote) return json({ error: 'kote required' }, 400);
-      const claimKey = `guard_claim_${koteIdentity(kote)}_${getJSTYmd()}`;
-      const claimed = await kv.get(claimKey);
-      if (claimed) return json({ error: '本日の受け取りは済んでいます', code: 'already_claimed' }, 409);
-      await kv.put(claimKey, '1', { expirationTtl: 86400 * 2 });
-      const balance = await getTokBalance(kv, kote);
-      const newBalance = Math.round((balance + 1.0) * 10) / 10;
-      await setTokBalance(kv, kote, newBalance);
-      return json({ ok: true, earned: 1.0, balance: newBalance });
+      // 守衛バイトは工事中（2026-12-20）。元の処理は git 履歴にある。
+      return json({ error: 'guard job under construction', message: '守衛バイトは工事中です' }, 503);
     }
 
     // ─── 憲章・署名ゲート ────────────────────────────────────
