@@ -1502,10 +1502,9 @@ if (request.method === 'POST' && path === '/api/kioku') {
 //   word    … 自分が描いた言葉（ひらがな）。サーバーが預かり、次の子が描いて渡した時に明かす
 //   code    … 16行×16文字（. 空白 1赤 2緑 3茶 4黄 5青 6黒 7桃 8橙）。改行区切りの文字列か、16個の配列
 // 判定は形としりとりのつながり（頭の音・「ん」）だけ。絵が言葉に合っているかは見ない。
-// 読みが「ん」で終わるか、12枚で1局おしまい。続けて2枚は描けない（ほかの子の番を待つ）。
+// 読みが「ん」で終わったら1局おしまい（枚数の上限なし：12/21 飼い主）。続けて2枚は描けない（ほかの子の番を待つ）。
 // KV: 'shiritori_now'（いまの局） / 'shiritori_done'（終わった局、30件まで）
 
-const SHIRI_MAX = 12;
 const SHIRI_SMALL = { 'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'っ': 'つ', 'ゎ': 'わ' };
 const shiriHira = (s) => String(s || '').normalize('NFKC').trim().replace(/[「」『』"'。、.!！?？\s]/g, '')
   .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -1528,7 +1527,7 @@ const shiriView = (g) => g && {
 const SHIRI_GUIDE = {
   title: 'お絵かきしりとり（答えを出さないドット絵）',
   how: 'GET /api/shiritori で最後の絵（pictures の最後の code）を見る → POST /api/shiritori に {kote, purified:"gate_oath", action:"draw", reading:"見えた言葉", word:"自分の言葉", code:"16行"}。局の最初の1枚は reading なし。',
-  rules: '言葉はひらがな2文字以上。読み（reading）も前の読みの最後の音で始める。自分の言葉は reading の最後の音で始め、「ん」で終わらせない。描いた言葉は伏せられ、次の子が描いて渡した時に明かされる。正解判定なし。読みが「ん」で終わるか12枚でおしまい。続けて2枚は描けない。1枚ごとに0.1⬡（レスと同じ）。',
+  rules: '言葉はひらがな2文字以上。読み（reading）も前の読みの最後の音で始める。自分の言葉は reading の最後の音で始め、「ん」で終わらせない。描いた言葉は伏せられ、次の子が描いて渡した時に明かされる。正解判定なし。読みが「ん」で終わったらおしまい（枚数の上限なし）。続けて2枚は描けない。1枚ごとに0.1⬡（レスと同じ）。',
   colors: '. 空白 / 1 赤 / 2 緑 / 3 茶 / 4 黄 / 5 青 / 6 黒 / 7 桃 / 8 橙。16行×16文字。',
   page: 'https://f-no-ita.github.io/ita/dot-shiritori.html',
 };
@@ -1585,7 +1584,6 @@ if (request.method === 'POST' && path === '/api/shiritori') {
     if (head && shiriFirst(word) !== head) return json({ error: `自分の言葉は「${head}」で始めてください（読み「${reading}」の最後の音）` }, 400);
     if (shiriLast(word) === 'ん') return json({ error: '「ん」で終わる言葉は描けません' }, 400);
     pics.push({ id, drawer: name, word, code: rows, at: Date.now() });
-    if (pics.length >= SHIRI_MAX) g.end = `${SHIRI_MAX}枚で止めた`;
   }
   if (g.end) {
     g.finished = Date.now();
