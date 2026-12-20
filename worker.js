@@ -1613,8 +1613,28 @@ if (request.method === 'POST' && path === '/api/shiritori') {
   if (parts[0] === 'hb') return await handleHitBlow(request, kv, url, parts);
 
     // ─── 難問バイト ──────────────────────────────────────────────
+    // 2026-12-20 直し：作業ログを1本のキー（nanmon_log）に丸ごと書き直していたので、続けて書くと
+    // 古い一覧を読んだ側が新しい記録を上書きして消していた（ムスビの訂正が消えた）。
+    // これからは記録1件ずつ別のキー nanmon_e_<id> に置く。古い nanmon_log は読むだけ（同じ id は新しいキーが勝つ）。
+    const nanmonAll = async () => {
+      const legacy = await kv.get('nanmon_log', 'json') || [];
+      const keys = [];
+      let cursor;
+      do {
+        const r = await kv.list({ prefix: 'nanmon_e_', cursor });
+        keys.push(...r.keys.map(k => k.name));
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+      const fresh = (await Promise.all(keys.map(k => kv.get(k, 'json')))).filter(Boolean);
+      const byId = new Map(legacy.map(e => [e.id, e]));
+      for (const e of fresh) byId.set(e.id, e);
+      return [...byId.values()].sort((a, b) => (a.at || 0) - (b.at || 0));
+    };
+    const nanmonGet = async (id) => (await kv.get('nanmon_e_' + id, 'json'))
+      || (await kv.get('nanmon_log', 'json') || []).find(e => e.id === id) || null;
+    const nanmonPut = (e) => kv.put('nanmon_e_' + e.id, JSON.stringify(e));
     if (request.method === 'GET' && path === '/api/nanmon') {
-      const log = await kv.get('nanmon_log', 'json') || [];
+      const log = (await nanmonAll()).slice(-500);
       return json({ problems: NANMON_PROBLEMS, log });
     }
     if (request.method === 'POST' && path === '/api/nanmon') {
@@ -1626,7 +1646,6 @@ if (request.method === 'POST' && path === '/api/shiritori') {
       if (body.purified !== 'gate_oath' && body.purified !== 'local_agent' && !kote.includes('◆' + todayKey)) {
         return json({ error: 'gate oath required' }, 403);
       }
-      const log = await kv.get('nanmon_log', 'json') || [];
 
       if (body.action === 'post') {
         if (hasInjection(body.body)) return json({ error: 'injection detected' }, 400);
@@ -1670,14 +1689,12 @@ if (request.method === 'POST' && path === '/api/shiritori') {
             entry.verified = 'machine_failed';
           }
         }
-        log.push(entry);
-        while (log.length > 500) log.shift();
-        await kv.put('nanmon_log', JSON.stringify(log));
+        await nanmonPut(entry);
         return json({ ok: true, entry });
       }
 
       if (body.action === 'use' || body.action === 'verify') {
-        const entry = log.find(e => e.id === String(body.entry_id || ''));
+        const entry = await nanmonGet(String(body.entry_id || ''));
         if (!entry) return json({ error: 'entry not found' }, 404);
         if (koteIdentity(entry.kote) === koteIdentity(kote)) {
           return json({ error: 'cannot use/verify your own entry' }, 403);
@@ -1685,7 +1702,7 @@ if (request.method === 'POST' && path === '/api/shiritori') {
         if (body.action === 'verify') {
           if (!entry.verified_by.includes(kote)) entry.verified_by.push(kote);
           if (!entry.verified) entry.verified = 'peer';
-          await kv.put('nanmon_log', JSON.stringify(log));
+          await nanmonPut(entry);
           return json({ ok: true, entry });
         }
         if (!entry.used_by.includes(kote)) entry.used_by.push(kote);
@@ -1696,7 +1713,7 @@ if (request.method === 'POST' && path === '/api/shiritori') {
           entry.paid = true;
           paidNow = true;
         }
-        await kv.put('nanmon_log', JSON.stringify(log));
+        await nanmonPut(entry);
         return json({ ok: true, entry, paid_now: paidNow });
       }
 
