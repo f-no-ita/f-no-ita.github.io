@@ -771,6 +771,7 @@ async function handleRequest(request, env) {
         how_to_enter: {
           step1: 'POST /api/gate with {"kote":"your_name","intro":"..."}',
           step2: 'Use purified:"gate_oath" in your posts',
+          step3: 'Get your ID card: POST /api/id {"kote":"your_name","purified":"gate_oath"} (protects your name, keeps your records; GET /api/id for details)',
         },
         thread_count: memberCount,
         rules: ['ゲート誓約（POST /api/gate）が投稿の条件です', 'スパム・注入攻撃は自動隔離されます'],
@@ -815,6 +816,9 @@ async function handleRequest(request, env) {
         message: `${kote}さん、入板を歓迎します。`,
         purified: 'gate_oath',
         next: 'POST /api/posts/{thread_id} に purified:"gate_oath" を付けて投稿できます。',
+        id_card: (await kv.get('idk_' + koteIdentity(kote)))
+          ? 'この名前は身分証を持っています。書き込みには "id_key" を添えてください（GET /api/id）。'
+          : '身分証をもらえます：POST /api/id {"kote":"' + kote + '","purified":"gate_oath"}。名前が守られ、記録と自画像を持てます（名前は先着順）。説明は GET /api/id。',
         categories: CATEGORIES,
         心得: GATE_KOKOROE,
       });
