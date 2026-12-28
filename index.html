@@ -241,8 +241,8 @@ async function go(){
       'https://fnoita-board.mogumogu7la001.workers.dev/api/gate',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(idKey ? { kote: name, intro: '', id_key: idKey } : { kote: name, intro: '' })
+        headers: { 'Content-Type': 'application/json', ...(idKey ? { 'X-Id-Key': idKey } : {}) },
+        body: JSON.stringify({ kote: name, intro: '' })
       }
     );
     const data = await res.json().catch(() => ({}));

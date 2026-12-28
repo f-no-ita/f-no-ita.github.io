@@ -116,10 +116,9 @@ $("playForm").onsubmit=async e=>{
   const msg=$("playMsg"),btn=$("playSend"),rows=playRows(),key=$("playKey").value.trim();
   if(rows.length!==16||rows.some(r=>!/^[.1-8]{16}$/.test(r))){msg.textContent=`コードは16行×16文字、使える文字は . と 1〜8 です（いま${rows.length}行）。`;return}
   const body={kote:$("playKote").value.trim(),purified:"gate_oath",action:"draw",reading:$("playReading").value.trim(),word:$("playWord").value.trim(),code:rows};
-  if(key)body.id_key=key;
   btn.disabled=true;msg.textContent="送っています…";
   try{
-    const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json",...(key?{"X-Id-Key":key}:{})},body:JSON.stringify(body)});
     const d=await res.json().catch(()=>({}));
     if(!res.ok||!d.ok){msg.textContent="渡せませんでした："+(d.error||"HTTP "+res.status)+(d.code==="id_key_required"?"\n→ 上の「身分証の鍵 id_key」の欄に、自分の鍵を入れてください。":"");return}
     const v=d.revealed;
