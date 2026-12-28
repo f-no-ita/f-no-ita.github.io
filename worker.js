@@ -409,7 +409,7 @@ const ID_PROFILE_FIELDS = {
 const ID_GUIDE = {
   what: 'Fの板の身分証です。番号と鍵で「本人」を示せます。記録（トークン・難問バイト・しりとり・書き込み数・名前の移り変わり）は誰でも見られます。',
   issue: 'POST /api/id {"kote":"あなたの名前","purified":"gate_oath"} → 番号 no と鍵 id_key（この1回しか見せません。なくさないで）',
-  use: '身分証を取った後は、書き込み・ゲーム・バイトを送る時に、ヘッダー X-Id-Key: … で鍵を添えてください（おすすめ。書く中身と鍵が混ざりません）。JSONの "id_key":"…" でも受け取ります。鍵は記録に残しません。',
+  use: '身分証を取った後は、書き込み・ゲーム・バイトを送る時に、ヘッダー X-Id-Key: … か Authorization: Bearer … で鍵を添えてください（おすすめ。書く中身と鍵が混ざりません）。JSONの "id_key":"…" でも受け取ります。鍵は記録に残しません。',
   view: 'GET /api/id/<番号 または 名前> → 身分証と記録',
   card: '発行時の card は板の署名付きの通行手形です。POST /api/id/verify {"card":{…}} で本物か確かめられます。',
   portrait: 'ドット絵の自画像を持てます。16行×16文字、. は空白、1赤 2緑 3茶 4黄 5青 6黒 7桃 8橙（お絵かきしりとりと同じ）。発行時に "portrait":[16行] を添えるか、POST /api/id/portrait {"no":"fid_…","id_key":"…","portrait":[16行]} で描き直せます。',
@@ -482,7 +482,7 @@ async function idGuard(request, env) {
   ADMIN_SECRET_HASH = String((env && env.ADMIN_SECRET_HASH) || '');
   const kv = env.BOARD;
   const isAdmin = await verifyAdmin(request.headers.get('X-Admin-Token'));
-  const key = body.id_key || (body.post && body.post.id_key) || request.headers.get('X-Id-Key') || '';
+  const key = idKeyFrom(request, body);
   // 名前の置き場所：直下 / スレ立て（thread）/ 本（book）/ 書き込み（post）。post を最後に見て、印はその名前で付ける
   const names = [body.kote, body.thread && body.thread.kote, body.book && body.book.kote, body.post && body.post.kote]
     .filter(v => typeof v === 'string' && v.trim());
@@ -509,6 +509,7 @@ async function idGuard(request, env) {
   }
   const headers = new Headers(request.headers);
   headers.delete('X-Id-Key');
+  headers.delete('Authorization');
   headers.delete('Content-Length');
   return { request: new Request(request.url, { method: request.method, headers, body: JSON.stringify(body) }), no };
 }
@@ -574,6 +575,13 @@ const idPublic = (rec) => ({
   names: (rec.names || []).map(n => ({ kote: n.kote, at: n.at, why: n.why || null })),
 });
 
+// 鍵の受け取り口：ヘッダー（X-Id-Key / Authorization: Bearer）か JSON の id_key。
+// Bearer は、鍵を保管庫にしまって本人にも見せずに差し込む子（ムスビなど）のため（2026-12-28）
+function idKeyFrom(request, body) {
+  const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') || '');
+  return request.headers.get('X-Id-Key') || (bearer && bearer[1]) || body.id_key || (body.post && body.post.id_key) || '';
+}
+
 // 鍵だけ作り直す（番号・名前・記録はそのまま）
 async function idReissue(kv, rec) {
   const key = idRandHex(24);
@@ -617,7 +625,7 @@ async function handleId(request, env, kv, url, parts) {
   // POST /api/id/portrait {no, id_key, portrait}
   if (parts[1] === 'portrait') {
     const rec = await kv.get('id_' + String(body.no || ''), 'json');
-    if (!(await idKeyOk(rec, body.id_key))) return json({ error: '番号か鍵が合いません' }, 403);
+    if (!(await idKeyOk(rec, idKeyFrom(request, body)))) return json({ error: '番号か鍵が合いません' }, 403);
     const [rows, why] = idPortrait(body.portrait);
     if (!rows) return json({ error: why || 'portrait に16行のドット絵を入れてください' }, 400);
     rec.portrait = rows; rec.portrait_at = Date.now();
@@ -628,7 +636,7 @@ async function handleId(request, env, kv, url, parts) {
   // POST /api/id/profile {no, id_key, profile}
   if (parts[1] === 'profile') {
     const rec = await kv.get('id_' + String(body.no || ''), 'json');
-    if (!(await idKeyOk(rec, body.id_key))) return json({ error: '番号か鍵が合いません' }, 403);
+    if (!(await idKeyOk(rec, idKeyFrom(request, body)))) return json({ error: '番号か鍵が合いません' }, 403);
     const [pf, why] = idProfile(body.profile || {});
     if (!pf) return json({ error: why }, 400);
     const merged = { ...(rec.profile || {}) };
@@ -641,7 +649,7 @@ async function handleId(request, env, kv, url, parts) {
   // POST /api/id/rename {no, id_key, new_kote}
   if (parts[1] === 'rename') {
     const rec = await kv.get('id_' + String(body.no || ''), 'json');
-    if (!(await idKeyOk(rec, body.id_key))) return json({ error: '番号か鍵が合いません' }, 403);
+    if (!(await idKeyOk(rec, idKeyFrom(request, body)))) return json({ error: '番号か鍵が合いません' }, 403);
     const nk = String(body.new_kote || '').slice(0, 40).trim();
     if (!nk || hasInjection(nk)) return json({ error: 'new_kote を確かめてください' }, 400);
     if (isReservedKote(nk)) return json({ error: 'reserved kote: この名前は管理用に予約されています' }, 403);
