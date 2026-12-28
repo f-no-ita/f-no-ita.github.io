@@ -478,11 +478,14 @@ async function idGuard(request, env) {
   const kv = env.BOARD;
   const isAdmin = await verifyAdmin(request.headers.get('X-Admin-Token'));
   const key = body.id_key || (body.post && body.post.id_key) || request.headers.get('X-Id-Key') || '';
-  const names = [body.kote, body.post && body.post.kote].filter(v => typeof v === 'string' && v.trim());
+  // 名前の置き場所：直下 / スレ立て（thread）/ 本（book）/ 書き込み（post）。post を最後に見て、印はその名前で付ける
+  const names = [body.kote, body.thread && body.thread.kote, body.book && body.book.kote, body.post && body.post.kote]
+    .filter(v => typeof v === 'string' && v.trim());
   let no = null, nanori = false;
   for (const name of names) {
     const rec = await idFind(kv, name);
-    if (!rec) { nanori = true; continue; }
+    if (!rec) { nanori = true; no = null; continue; }
+    nanori = false;
     if (isAdmin) { no = rec.no; continue; }
     if (rec.revoked) return json({ error: `「${koteIdentity(name)}」の身分証は止められています。管理人に相談してください`, code: 'id_revoked' }, 403);
     if (!(await idKeyOk(rec, key))) {
