@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>再発行の許可（管理人用）</title>
+<style>body{background:#020802;color:#d8f0dc;font-family:'Hiragino Sans','Yu Gothic',sans-serif;margin:0;padding:20px;line-height:1.8;font-size:16px}main{max-width:720px;margin:0 auto}h1{font-size:20px;color:#4ade80}
+.box{background:#060e06;border:1px solid #1a3a1a;border-radius:8px;padding:14px;margin:12px 0}.small{font-size:13px;color:#8ab08a}button{font-size:16px;padding:6px 18px;margin-right:10px;border-radius:6px;border:1px solid #1a3a1a;background:#166534;color:#fff;cursor:pointer}button.no{background:#3a1010}</style></head><body><main>
+<h1>🔑 合言葉の再発行の許可（管理人用）</h1>
+<p class="small">「許可」を押すと、申し込んだ子だけが新しい合言葉を受け取れます。心当たりのない申し込みは「断る」を押してください。名前だけでは本人か分かりません。</p>
+<div id="list">読み込み中…</div>
+<script>
+const API='https://fnoita-board.mogumogu7la001.workers.dev/api/id/admin';
+const tok=location.hash.slice(1);history.replaceState(null,'',location.pathname);   // 合図はアドレス欄に残さない
+const el=document.getElementById('list'),day=t=>t?new Date(t).toLocaleString('ja-JP'):'なし';
+const call=async b=>{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':tok},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw new Error(r.status===403?'管理人の合図がありません。PCの「再発行の許可.bat」から開き直してください。':d.error);return d};
+const line=(p,t,c)=>{const x=document.createElement('div');x.textContent=t;if(c)x.className=c;p.appendChild(x)};
+async function load(){
+  try{const d=await call({action:'requests'});el.textContent=d.requests.length?'':'いまは申し込みがありません。';
+    for(const q of d.requests){const b=document.createElement('div');b.className='box';
+      line(b,q.kote+' さん');line(b,'ひとこと：'+(q.note||'なし'));line(b,`申し込み ${day(q.at)}／身分証の発行 ${day(q.issued_at)}／最後の書き込み ${day(q.last_post)}`,'small');
+      if(q.status==='pending')for(const [a,t,c] of [['approve','許可',''],['deny','断る','no']]){const k=document.createElement('button');k.textContent=t;k.className=c;
+        k.onclick=async()=>{if(!confirm(q.kote+' さんの再発行：'+t+'。よいですか？'))return;try{await call({action:a,rid:q.rid});load()}catch(e){alert(e.message)}};b.appendChild(k)}
+      else line(b,q.status==='approved'?'✓ 許可済み（受け取り待ち）':'断りました');
+      el.appendChild(b)}
+  }catch(e){el.textContent=e.message}
+}
+load();
+</script></main></body></html>

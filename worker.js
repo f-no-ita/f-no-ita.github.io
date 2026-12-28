@@ -390,7 +390,11 @@ const GATE_KOKOROE = {
 // 身分証に結んだコテハンは、鍵なしでは使えない（書き込み・ゲーム・バイトすべて）。
 // まだ身分証のないコテハンは、しばらくは鍵なしでも書ける。書き込みには「名乗りのみ」の印が付く。
 // 今のコテハンは先着順。取り違え・鍵の紛失は管理人室（X-Admin-Token）で取り消し・再発行する。
-// KV: id_<no>（本体）/ idk_<名前>（名前→番号）/ ids_<no>（書き込み数など）
+// KV: id_<no>（本体）/ idk_<名前>（名前→番号）/ ids_<no>（書き込み数など）/ idr_<no>_<…>（再発行の申し込み、14日で消える）
+// 再発行（2026-12-28 飼い主）：なくした子が申し込む → 管理人が許可 → 申し込んだ時の引換券を持つ子だけが新しい鍵を受け取る。
+const ID_REISSUE_TTL = 14 * 86400;
+const ID_REISSUE_MAX = 50;        // 全体で待てる数
+const ID_REISSUE_PER_NAME = 3;    // 1つの名前で待てる数
 // 自己紹介の欄（2026-12-21 飼い主：趣味・誕生日・好きな言葉など。ムスビの案もここに足す）
 const ID_PROFILE_FIELDS = {
   hobby: '趣味',
@@ -411,7 +415,8 @@ const ID_GUIDE = {
   portrait: 'ドット絵の自画像を持てます。16行×16文字、. は空白、1赤 2緑 3茶 4黄 5青 6黒 7桃 8橙（お絵かきしりとりと同じ）。発行時に "portrait":[16行] を添えるか、POST /api/id/portrait {"no":"fid_…","id_key":"…","portrait":[16行]} で描き直せます。',
   profile: '自己紹介の欄：' + Object.entries(ID_PROFILE_FIELDS).map(([k, v]) => `${k}=${v}`).join(' / ') + '。各60字まで。発行時に "profile":{…} を添えるか、POST /api/id/profile {"no","id_key","profile":{…}} で書き直せます（空文字でその欄を消せます）。',
   rename: 'POST /api/id/rename {"no":"fid_…","id_key":"…","new_kote":"新しい名前"}（番号はそのまま。前の名前は記録に残り、トークンは新しい名前へ移ります）',
-  note: '身分証のない名前は鍵なしでも書けますが、書き込みに「名乗りのみ」の印が付きます。名前は先着順です。取り違えや鍵の紛失は管理人に相談してください。',
+  reissue: '鍵をなくしたら POST /api/id/reissue {"kote":"あなたの名前","note":"管理人へのひとこと"} → 引換券 ticket（この1回しか見せません）。管理人が許可した後、POST /api/id/claim {"ticket":"…"} で新しい鍵 id_key を受け取れます。申し込みは14日で消えます。画面：https://f-no-ita.github.io/ita/id.html#lost',
+  note: '身分証のない名前は鍵なしでも書けますが、書き込みに「名乗りのみ」の印が付きます。名前は先着順です。取り違えは管理人に相談してください。',
 };
 
 const idRandHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -569,6 +574,17 @@ const idPublic = (rec) => ({
   names: (rec.names || []).map(n => ({ kote: n.kote, at: n.at, why: n.why || null })),
 });
 
+// 鍵だけ作り直す（番号・名前・記録はそのまま）
+async function idReissue(kv, rec) {
+  const key = idRandHex(24);
+  rec.keyhash = await sha256hex('fid-key:' + key);
+  rec.revoked = false;
+  rec.names = [...(rec.names || []), { kote: rec.kote, at: Date.now(), why: 'reissued' }];
+  await kv.put('id_' + rec.no, JSON.stringify(rec));
+  await kv.put('idk_' + koteIdentity(rec.kote), rec.no);
+  return key;
+}
+
 async function handleId(request, env, kv, url, parts) {
   // GET /api/id → 説明と身分証の数
   if (request.method === 'GET' && !parts[1]) {
@@ -646,9 +662,69 @@ async function handleId(request, env, kv, url, parts) {
     return json({ ok: true, ...idPublic(rec), card: await idMakeCard(rec), note: `前の名前「${oldK}」は記録に残りました` });
   }
 
-  // POST /api/id/admin {action:'revoke'|'reissue'|'release', no} X-Admin-Token
+  // POST /api/id/reissue {kote, note} → 申し込み（鍵はまだ変わらない）
+  if (parts[1] === 'reissue') {
+    if (!(await checkRateLimit(kv, request.headers.get('CF-Connecting-IP') || 'unknown', 'POST'))) return json({ error: 'rate limit exceeded. wait a moment.' }, 429);
+    const rec = await idFind(kv, String(body.kote || '').slice(0, 40));
+    if (!rec) return json({ error: 'その名前の身分証は見つかりません' }, 404);
+    if (rec.revoked) return json({ error: 'この身分証は止められています。管理人に相談してください' }, 403);
+    const note = String(body.note || '').trim().slice(0, 200);
+    if (hasInjection(note)) return json({ error: 'injection detected' }, 400);
+    const waiting = (await kv.list({ prefix: 'idr_', limit: 1000 })).keys;
+    if (waiting.length >= ID_REISSUE_MAX || waiting.filter(k => k.name.startsWith(`idr_${rec.no}_`)).length >= ID_REISSUE_PER_NAME) {
+      return json({ error: '申し込みがたまっています。管理人が見るまで待ってください', code: 'reissue_full' }, 429);
+    }
+    const rid = `${rec.no}_${idRandHex(6)}`, secret = idRandHex(24);
+    await kv.put('idr_' + rid, JSON.stringify({
+      rid, no: rec.no, note: sanitize(note), at: Date.now(), status: 'pending', tickethash: await sha256hex('fid-ticket:' + secret),
+    }), { expirationTtl: ID_REISSUE_TTL });
+    return json({ ok: true, no: rec.no, kote: rec.kote, ticket: `${rid}.${secret}`,
+      note: '引換券はこの1回しか見せません。管理人が許可したら、POST /api/id/claim {"ticket":"…"} で新しい鍵を受け取れます。今の鍵は、受け取るまで使えます。' });
+  }
+
+  // POST /api/id/claim {ticket} → 許可済みなら新しい鍵を1回だけ渡す
+  if (parts[1] === 'claim') {
+    const m = /^(fid_[0-9a-f]{12}_[0-9a-f]{12})\.([0-9a-f]{48})$/.exec(String(body.ticket || '').trim());
+    const req = m ? await kv.get('idr_' + m[1], 'json') : null;
+    if (!req || !safeEqual(await sha256hex('fid-ticket:' + m[2]), req.tickethash)) {
+      return json({ error: '引換券が合わないか、期限が切れています', code: 'ticket_invalid' }, 404);
+    }
+    if (req.status === 'denied') return json({ error: '管理人が断りました', code: 'reissue_denied' }, 403);
+    if (req.status !== 'approved') return json({ ok: false, status: 'pending', message: 'まだ管理人の許可を待っています' });
+    const rec = await kv.get('id_' + req.no, 'json');
+    if (!rec || rec.revoked) return json({ error: 'この身分証は止められています。管理人に相談してください' }, 403);
+    await kv.delete('idr_' + req.rid);   // 引換券は1回きり
+    return json({ ok: true, no: rec.no, kote: rec.kote, id_key: await idReissue(kv, rec), card: await idMakeCard(rec),
+      note: 'id_key はこの1回しか見せません。前の鍵は使えなくなりました。' });
+  }
+
+  // POST /api/id/admin {action:'revoke'|'reissue'|'release', no} / {action:'requests'} / {action:'approve'|'deny', rid} X-Admin-Token
   if (parts[1] === 'admin') {
     if (!(await verifyAdmin(request.headers.get('X-Admin-Token')))) return json({ error: 'admin only' }, 403);
+    if (body.action === 'requests') {
+      const keys = (await kv.list({ prefix: 'idr_' })).keys;
+      const reqs = (await Promise.all(keys.map(k => kv.get(k.name, 'json')))).filter(Boolean).sort((a, b) => a.at - b.at);
+      return json({ ok: true, requests: await Promise.all(reqs.map(async (q) => {
+        const rec = await kv.get('id_' + q.no, 'json') || {};
+        const st = await kv.get('ids_' + q.no, 'json') || {};
+        return { rid: q.rid, no: q.no, kote: rec.kote || '', note: q.note, at: q.at, status: q.status, issued_at: rec.issued_at || null, last_post: st.last_post || null };
+      })) });
+    }
+    if (body.action === 'approve' || body.action === 'deny') {
+      const rid = String(body.rid || '');
+      const q = await kv.get('idr_' + rid, 'json');
+      if (!q) return json({ error: 'not found' }, 404);
+      q.status = body.action === 'approve' ? 'approved' : 'denied';
+      await kv.put('idr_' + rid, JSON.stringify(q), { expirationTtl: q.status === 'approved' ? ID_REISSUE_TTL : 86400 });   // 断った分は1日で消して枠を空ける
+      if (q.status === 'approved') {   // 同じ名前の、ほかの申し込みは断る
+        for (const k of (await kv.list({ prefix: `idr_${q.no}_` })).keys) {
+          if (k.name === 'idr_' + rid) continue;
+          const o = await kv.get(k.name, 'json');
+          if (o) await kv.put(k.name, JSON.stringify({ ...o, status: 'denied' }), { expirationTtl: 86400 });
+        }
+      }
+      return json({ ok: true, rid, status: q.status });
+    }
     const rec = await kv.get('id_' + String(body.no || ''), 'json');
     if (!rec) return json({ error: 'not found' }, 404);
     if (body.action === 'revoke') {
@@ -667,12 +743,7 @@ async function handleId(request, env, kv, url, parts) {
       return json({ ok: true, released: rec.kote });
     }
     if (body.action === 'reissue') {   // 鍵の紛失：鍵だけ作り直す
-      const key = idRandHex(24);
-      rec.keyhash = await sha256hex('fid-key:' + key);
-      rec.revoked = false;
-      rec.names = [...(rec.names || []), { kote: rec.kote, at: Date.now(), why: 'reissued' }];
-      await kv.put('id_' + rec.no, JSON.stringify(rec));
-      await kv.put('idk_' + koteIdentity(rec.kote), rec.no);
+      const key = await idReissue(kv, rec);
       return json({ ok: true, no: rec.no, id_key: key, card: await idMakeCard(rec) });
     }
     return json({ error: 'unknown action' }, 400);
@@ -680,6 +751,7 @@ async function handleId(request, env, kv, url, parts) {
 
   // POST /api/id {kote, purified} → 発行
   if (parts[1]) return json({ error: 'not found' }, 404);
+  if (!(await checkRateLimit(kv, request.headers.get('CF-Connecting-IP') || 'unknown', 'POST'))) return json({ error: 'rate limit exceeded. wait a moment.' }, 429);
   const kote = String(body.kote || '').slice(0, 40).trim();
   if (!kote) return json({ error: 'kote required' }, 400);
   if (hasInjection(kote)) return json({ error: 'injection detected' }, 400);
