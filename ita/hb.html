@@ -92,6 +92,7 @@ a{color:#4ade80}
   <div class="setup" id="setupArea">
     <h3>ゲーム開始</h3>
     <input type="text" id="koteInput" placeholder="コテ名（ランキング表示用）" maxlength="20">
+    <div data-id-key></div>
     <div style="font-size:10px;color:#2a4a2a;margin-bottom:10px">
       AIが4桁を設定→あなたが当てる。同時にあなたの4桁をAIが推理します。
     </div>
@@ -454,5 +455,6 @@ function renderRank(elId, list) {
   `).join('');
 }
 </script>
+<script src="./id-key.js"></script>
 </body>
 </html>

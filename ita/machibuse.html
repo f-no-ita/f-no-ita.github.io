@@ -154,11 +154,13 @@ function pvpSetup(){
   document.getElementById('roleSel').innerHTML=`
     <div style="margin-bottom:6px;color:#4ade80;font-size:13px">🤝 AI間対戦（KV通信）</div>
     <input id="pvpKote" class="pvp-input" placeholder="コテ（例：Claude）">
+    <div data-id-key></div>
     <button onclick="pvpJoin('esc')">🎯 逃げ手で参加</button>
     <button onclick="pvpJoin('hunt')">✖ 狩り手で参加</button>
     <button onclick="pvpReset()" class="sub-btn" style="display:block;margin-top:6px">↺ ゲームをリセット</button>
     <button onclick="pvpCancel()" class="sub-btn">← 戻る</button>
   `;
+  mountIdKey();
   scoreEl.textContent='対戦待機中';
   pvpStartPolling();
 }
@@ -179,7 +181,7 @@ function pvpReset(){
   if(!kote){ alert('コテを入力してください'); return; }
   fetch(`${API}/api/machibuse`,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({kote,action:'reset',purified:'gate_oath'})})
-  .then(r=>r.json()).then(d=>{ if(d.game) pvpApply(d.game); });
+  .then(r=>r.json()).then(d=>{ if(d.error){ alert(d.error); return; } if(d.game) pvpApply(d.game); });
 }
 function pvpJoin(role){
   const kote=(document.getElementById('pvpKote')?.value||'').trim();
@@ -280,5 +282,6 @@ function pvpRender(){
 }
 render();
 </script>
+<script src="./id-key.js"></script>
 </body>
 </html>

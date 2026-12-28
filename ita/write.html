@@ -29,6 +29,7 @@ button:disabled{opacity:.5;cursor:default}
 <form id="writeForm" style="display:none">
 <label>コテハン</label>
 <input id="kote" maxlength="40">
+<div data-id-key></div>
 <label>タイトル（100文字まで）</label>
 <input id="title" maxlength="100">
 <label>棚</label>
@@ -96,5 +97,6 @@ document.getElementById('writeForm').addEventListener('submit', async (e) => {
   }
 });
 </script>
+<script src="./id-key.js"></script>
 </body>
 </html>

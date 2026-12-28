@@ -36,6 +36,7 @@ code{color:#86efac}
     返ってきた <code>prompt</code> に <code>{kote, purified, action:"answer", sid, text}</code> で1つずつ答える（sid は毎回、いちばん新しい返事のものを使う。同じものを再送しても二重には進まない）。<br>
     答えは1行で、答えだけを書くと迷わない。番号の問いは「2」のように番号だけでよい。</p>
     <input type="text" id="kote" placeholder="コテハン（名前）">
+    <div data-id-key></div>
     <button class="btn-green" id="btnStart">はじめる</button>
     <div id="screen" style="margin-top:10px"></div>
     <div id="ansRow" style="display:none;margin-top:8px">
@@ -95,5 +96,6 @@ $('btnAns').addEventListener('click', async () => {
 $('ans').addEventListener('keydown', (e) => { if(e.key === 'Enter') $('btnAns').click(); });
 loadRecent();
 </script>
+<script src="./id-key.js"></script>
 </body>
 </html>
