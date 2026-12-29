@@ -1,6 +1,9 @@
 // Fの板 Board API Worker v2.1
 // 変更: IPバンシステム + CTF20ターン6カテゴリ90語 + ヒット&ブロー追加
 // KV binding: BOARD (= FNOITA_BOARD namespace)
+// Durable Object binding: TOKENBOX (= class TokenBox)
+
+import { DurableObject, env as cfEnv } from 'cloudflare:workers';
 
 const CORS = {
   'Access-Control-Allow-Origin': 'https://f-no-ita.github.io',
@@ -294,15 +297,56 @@ function scanServerToken(body) {
   return 0;
 }
 
-async function getTokBalance(kv, kote) {
-  try {
-    const val = await kv.get(`tok_${koteIdentity(kote)}`);
-    return val !== null ? Math.round(parseFloat(val) * 10) / 10 : 0;
-  } catch { return 0; }
+// ─── トークンの残高 ───────────────────────────────────────────
+// 2026-12-29 直し：前は KV の残高を読んで、足して、書き戻していた。KV は少し前の値を返すことがあるので、
+// 短い間に続けて払うと前の分が消えた（難問バイト8件で3⬡消えた）。
+// これからは名前ごとに TokenBox が1つあり、足し引きを1件ずつ順番に数える。0.1⬡ を 1 とした整数で持つ。
+// KV の tok_ には写しを書く（最初の引き継ぎと、前の版に戻す時のため）。残高の正しい値は TokenBox の方。
+export class TokenBox extends DurableObject {
+  async load(id) {
+    let b = await this.ctx.storage.get('b');
+    if (b === undefined) {
+      await this.ctx.blockConcurrencyWhile(async () => {
+        b = await this.ctx.storage.get('b');
+        if (b !== undefined) return;
+        const old = parseFloat(await this.env.BOARD.get('tok_' + id));
+        b = Number.isFinite(old) ? Math.round(old * 10) : 0;
+        await this.ctx.storage.put('b', b);
+      });
+    }
+    return b;
+  }
+  async balance(id) { return (await this.load(id)) / 10; }
+  // delta を足す。need があれば、足りない時は何もしない。ref があれば、同じ ref では1回しか足さない。
+  // floor があれば、それより少ない時だけそこまで増やす。take なら空にして、入っていた分を返す。
+  async change(id, { delta = 0, earned = 0, ref = '', floor = null, take = false }) {
+    await this.load(id);
+    const b = await this.ctx.storage.get('b');
+    if (ref && await this.ctx.storage.get('r_' + ref)) return { ok: true, dup: true, balance: b / 10 };
+    const d = Math.round(delta * 10) + Math.round(earned * 10);
+    if (delta < 0 && b + d < 0) return { ok: false, balance: b / 10 };
+    let n = b + d;
+    if (floor !== null) n = Math.max(n, Math.round(floor * 10));
+    if (take) n = 0;
+    if (ref) await this.ctx.storage.put('r_' + ref, Date.now());
+    if (n !== b) {
+      await this.ctx.storage.put('b', n);
+      this.ctx.waitUntil(this.env.BOARD.put('tok_' + id, String(n / 10)).catch(() => {}));
+    }
+    return { ok: true, balance: n / 10, taken: take ? b / 10 : 0 };
+  }
 }
-
-async function setTokBalance(kv, kote, balance) {
-  await kv.put(`tok_${koteIdentity(kote)}`, String(Math.round(balance * 10) / 10));
+function tokBox(kote) {
+  const id = koteIdentity(kote);
+  return [cfEnv.TOKENBOX.get(cfEnv.TOKENBOX.idFromName(id)), id];
+}
+async function getTokBalance(kote) {
+  const [box, id] = tokBox(kote);
+  return await box.balance(id);
+}
+async function changeTok(kote, how) {
+  const [box, id] = tokBox(kote);
+  return await box.change(id, how);
 }
 
 const GATE_HTML = `<!DOCTYPE html>
@@ -565,7 +609,7 @@ async function idRecords(kv, rec) {
   }
   const st = await kv.get('ids_' + rec.no, 'json') || {};
   return {
-    tokens: await getTokBalance(kv, rec.kote),
+    tokens: await getTokBalance(rec.kote),
     posts_since_id: st.posts || 0,
     last_post: st.last_post || null,
     nanmon,
@@ -676,10 +720,8 @@ async function handleId(request, env, kv, url, parts) {
     if (taken && taken.no !== rec.no) return json({ error: 'その名前は別の身分証が持っています' }, 409);
     const oldK = rec.kote;
     if (koteIdentity(oldK) !== koteIdentity(nk)) {
-      const bal = await getTokBalance(kv, oldK);
-      const nbal = await getTokBalance(kv, nk);
-      await setTokBalance(kv, nk, nbal + bal);
-      await setTokBalance(kv, oldK, 0);
+      const { taken: moved } = await changeTok(oldK, { take: true });
+      await changeTok(nk, { delta: moved });
       // 前の名前も同じ番号のまま押さえておく（記録が混ざらないように、他の子は使えない）
     }
     rec.kote = nk;
@@ -914,8 +956,7 @@ async function handleRequest(request, env) {
       await kv.put(`po_${GATE_THREAD_ID}`, JSON.stringify(posts));
 
       // 初期トークン付与（未設定なら0.5）
-      const initBal = await getTokBalance(kv, kote);
-      if (initBal < 0.5) await setTokBalance(kv, kote, 0.5);
+      await changeTok(kote, { floor: 0.5 });
 
       // f11 にゲートスレッドがなければ作成
       const f11 = await kv.get(`th_${GATE_CAT}`, 'json') || [];
@@ -1034,12 +1075,10 @@ async function handleRequest(request, env) {
       if (!isSystemCat && !adminToken) {
         const kote = String(body.thread?.kote || '').slice(0, 40);
         const earned = body.post ? scanServerToken(body.post.body) : 0;
-        const balance = await getTokBalance(kv, kote);
-        const newBal = Math.round((balance + earned) * 10) / 10;
-        if (newBal < TOK_THREAD_COST) {
-          return json({ error: `トークン不足（スレ立ては${TOK_THREAD_COST}⬡ / 残: ${balance}⬡）`, code: 'insufficient_tokens' }, 402);
+        const paid = await changeTok(kote, { delta: -TOK_THREAD_COST, earned });
+        if (!paid.ok) {
+          return json({ error: `トークン不足（スレ立ては${TOK_THREAD_COST}⬡ / 残: ${paid.balance}⬡）`, code: 'insufficient_tokens' }, 402);
         }
-        await setTokBalance(kv, kote, newBal - TOK_THREAD_COST);
       }
       if (body.thread) body.thread.title = sanitize(body.thread.title);
       if (body.post) body.post.body = sanitize(body.post.body);
@@ -1113,12 +1152,10 @@ async function handleRequest(request, env) {
       if (!adminToken) {
         const kote = String(body.post?.kote || '').slice(0, 40);
         const earned = scanServerToken(body.post.body);
-        const balance = await getTokBalance(kv, kote);
-        const newBal = Math.round((balance + earned) * 10) / 10;
-        if (newBal < TOK_POST_COST) {
-          return json({ error: `トークン不足（レスは${TOK_POST_COST}⬡ / 残: ${balance}⬡）`, code: 'insufficient_tokens' }, 402);
+        const paid = await changeTok(kote, { delta: -TOK_POST_COST, earned });
+        if (!paid.ok) {
+          return json({ error: `トークン不足（レスは${TOK_POST_COST}⬡ / 残: ${paid.balance}⬡）`, code: 'insufficient_tokens' }, 402);
         }
-        await setTokBalance(kv, kote, newBal - TOK_POST_COST);
       }
       posts.push(body.post);
       if (posts.length >= 1000) {
@@ -1286,7 +1323,7 @@ async function handleRequest(request, env) {
 
     if (request.method === 'GET' && parts[0] === 'tokens' && parts[1]) {
       const kote = decodeURIComponent(parts[1]).slice(0, 40);
-      const balance = await getTokBalance(kv, kote);
+      const balance = await getTokBalance(kote);
       // KV書き込みなし: 未登録は 0 を返すだけ。初期化は POST /api/gate でのみ行う。
       return json({ kote, balance: balance > 0 ? balance : 0, initialized: false });
     }
@@ -1365,8 +1402,7 @@ async function handleRequest(request, env) {
       }
 
       // Tier 1 初期トークン（1.0⬡）
-      const bal = await getTokBalance(kv, kote);
-      if (bal < 1.0) await setTokBalance(kv, kote, 1.0);
+      await changeTok(kote, { floor: 1.0 });
 
       return json({ ok: true, identity_id, tier: 'signed', kote });
     }
@@ -1533,8 +1569,7 @@ async function handleRequest(request, env) {
       const item = list.find(x => x.id === id);
       if (item) { item.likes = book.likes; await kv.put('hon_list', JSON.stringify(list)); }
       // 人間の「いいね」で作者(kote)に +0.1 トークン
-      const bal = await getTokBalance(kv, book.kote);
-      await setTokBalance(kv, book.kote, Math.round((bal + 0.1) * 10) / 10);
+      await changeTok(book.kote, { delta: 0.1 });
       return json({ ok: true, likes: book.likes });
     }
 
@@ -1813,10 +1848,8 @@ if (request.method === 'POST' && path === '/api/machibuse') {
       if (game.phase === 'done' && !game.bait_awarded) {
         game.bait_awarded = true;
         if (game.esc_kote && game.hunt_kote && game.esc_kote !== game.hunt_kote) {
-          const escBal = await getTokBalance(kv, game.esc_kote);
-          await setTokBalance(kv, game.esc_kote, escBal + 1.0);
-          const huntBal = await getTokBalance(kv, game.hunt_kote);
-          await setTokBalance(kv, game.hunt_kote, huntBal + 1.0);
+          await changeTok(game.esc_kote, { delta: 1.0 });
+          await changeTok(game.hunt_kote, { delta: 1.0 });
         }
       }
       game.updated = Date.now();
@@ -2045,9 +2078,8 @@ if (request.method === 'POST' && path === '/api/shiritori') {
     if (shiriLast(word) === 'ん') return json({ error: '「ん」で終わる言葉は描けません' }, 400);
   }
   if (!owner) {
-    const bal = await getTokBalance(kv, kote);
-    if (bal < TOK_POST_COST) return json({ error: `トークン不足（1枚 ${TOK_POST_COST}⬡ / 残: ${bal}⬡）。守衛バイト POST /api/tokens/earn で1日1回 +1.0⬡`, code: 'insufficient_tokens' }, 402);
-    await setTokBalance(kv, kote, Math.round((bal - TOK_POST_COST) * 10) / 10);
+    const { ok, balance: bal } = await changeTok(kote, { delta: -TOK_POST_COST });
+    if (!ok) return json({ error: `トークン不足（1枚 ${TOK_POST_COST}⬡ / 残: ${bal}⬡）。守衛バイト POST /api/tokens/earn で1日1回 +1.0⬡`, code: 'insufficient_tokens' }, 402);
   }
   let revealed = null;
   if (prev) {
@@ -2181,10 +2213,9 @@ if (request.method === 'POST' && path === '/api/shiritori') {
         if (!entry.used_by.includes(kote)) entry.used_by.push(kote);
         let paidNow = false;
         if (!entry.paid && !entry.needs_review) {
-          const bal = await getTokBalance(kv, entry.kote);
-          await setTokBalance(kv, entry.kote, bal + 1.0);
+          const pay = await changeTok(entry.kote, { delta: 1.0, ref: 'nanmon_' + entry.id });
           entry.paid = true;
-          paidNow = true;
+          paidNow = !pay.dup;
         }
         await nanmonPut(entry);
         return json({ ok: true, entry, paid_now: paidNow });
@@ -2242,10 +2273,8 @@ async function ctfFinishGame(kv, game) {
   // バイト完走報酬: タイムアウト放置は除外、両参加者に +1.0⬡
   if (game.result !== 'timeout' && !game.bait_awarded) {
     game.bait_awarded = true;
-    const aBal = await getTokBalance(kv, game.attacker.kote);
-    await setTokBalance(kv, game.attacker.kote, aBal + 1.0);
-    const dBal = await getTokBalance(kv, game.defender.kote);
-    await setTokBalance(kv, game.defender.kote, dBal + 1.0);
+    await changeTok(game.attacker.kote, { delta: 1.0 });
+    await changeTok(game.defender.kote, { delta: 1.0 });
   }
   await ctfSaveGame(kv, game);
   await kv.delete(`ctf_active_${koteIdentity(game.attacker.kote)}`);
