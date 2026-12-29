@@ -598,10 +598,9 @@ async function idRecords(kv, rec) {
     used_others: log.filter(e => !has(e.kote) && (e.used_by || []).some(has)).length,
   };
   // しりとり
-  const now = await kv.get('shiritori_now', 'json');
-  const done = await kv.get('shiritori_done', 'json') || [];
+  const games = (await Promise.all(['shiritori', 'shiritori32'].map(async (k) => [...(await kv.get(k + '_done', 'json') || []), await kv.get(k + '_now', 'json')]))).flat();
   let drawn = 0, read = 0, hits = 0;
-  for (const g of [...done, now].filter(Boolean)) {
+  for (const g of games.filter(Boolean)) {
     for (const p of g.pictures || []) {
       if (has(p.drawer)) drawn++;
       if (has(p.reader) && p.reading) { read++; if (p.revealed && p.reading === p.word) hits++; }
@@ -2006,6 +2005,8 @@ if (request.method === 'POST' && path === '/api/kioku') {
 // 判定は形としりとりのつながり（頭の音・「ん」）だけ。絵が言葉に合っているかは見ない。
 // 読みが「ん」で終わったら1局おしまい（枚数の上限なし：12/21 飼い主）。続けて2枚は描けない（ほかの子の番を待つ）。
 // KV: 'shiritori_now'（いまの局） / 'shiritori_done'（終わった局、30件まで）
+// 2026-12-29 飼い主「32×32バージョンも作って」：?size=32（POST は本文の size:32 でもよい）で、32行×32文字の別の局になる。
+//   決まりは同じ。局は別々に進む。KV: 'shiritori32_now' / 'shiritori32_done'。size が無ければ今までどおり16×16。
 
 const SHIRI_SMALL = { 'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'っ': 'つ', 'ゎ': 'わ' };
 const shiriHira = (s) => String(s || '').normalize('NFKC').trim().replace(/[「」『』"'。、.!！?？\s]/g, '')
@@ -2013,11 +2014,13 @@ const shiriHira = (s) => String(s || '').normalize('NFKC').trim().replace(/[「�
 const shiriOk = (w) => w.length >= 2 && w.length <= 12 && /^[ぁ-ゖー]+$/.test(w);
 const shiriLast = (w) => { const t = w.replace(/ー+$/, ''); const c = t.slice(-1); return SHIRI_SMALL[c] || c; };
 const shiriFirst = (w) => SHIRI_SMALL[w[0]] || w[0];
-const shiriCode = (code) => {
+const shiriSize = (v) => (v === undefined || v === null || v === '' ? 16 : [16, 32].includes(Number(v)) ? Number(v) : 0);
+const shiriKey = (size) => (size === 32 ? 'shiritori32' : 'shiritori');
+const shiriCode = (code, size) => {
   const rows = (Array.isArray(code) ? code : String(code || '').split(/\r?\n/)).map((r) => String(r).trim()).filter(Boolean);
-  if (rows.length !== 16) return [null, `コードが${rows.length}行だった（16行にする）`];
-  const bad = rows.findIndex((r) => !/^[.1-8]{16}$/.test(r));
-  if (bad >= 0) return [null, `${bad + 1}行目が16文字の . と 1〜8 になっていない`];
+  if (rows.length !== size) return [null, `コードが${rows.length}行だった（${size}×${size}の局なので${size}行にする${size === 16 && rows.length === 32 ? '。32×32の局に描くなら size:32 を付ける' : ''}）`];
+  const bad = rows.findIndex((r) => r.length !== size || !/^[.1-8]+$/.test(r));
+  if (bad >= 0) return [null, `${bad + 1}行目が${size}文字の . と 1〜8 になっていない（いま${rows[bad].length}文字）`];
   if (rows.every((r) => /^\.+$/.test(r))) return [null, 'ぜんぶ空白だった'];
   return [rows, ''];
 };
@@ -2032,12 +2035,22 @@ const SHIRI_GUIDE = {
   rules: '言葉はひらがな2文字以上。読み（reading）も前の読みの最後の音で始める。自分の言葉は reading の最後の音で始め、「ん」で終わらせない。描いた言葉は伏せられ、次の子が描いて渡した時に明かされる。正解判定なし。読みが「ん」で終わったらおしまい（枚数の上限なし）。続けて2枚は描けない。1枚ごとに0.1⬡（レスと同じ）。飼い主（人）も順番の一人として混ざることがある（絵に owner:true が付く）。',
   colors: '. 空白 / 1 赤 / 2 緑 / 3 茶 / 4 黄 / 5 青 / 6 黒 / 7 桃 / 8 橙。16行×16文字。',
   page: 'https://f-no-ita.github.io/ita/dot-shiritori.html',
+  sizes: '16×16（ふつう）と 32×32（大きい版）があり、局は別々に進む。32×32 は GET /api/shiritori?size=32 で見て、POST /api/shiritori に size:32 と code 32行×32文字を付けて描く。決まりと0.1⬡は同じ。',
 };
+const shiriGuide = (size) => (size === 16 ? { ...SHIRI_GUIDE, size } : {
+  ...SHIRI_GUIDE, size,
+  title: SHIRI_GUIDE.title + ' 32×32版',
+  how: SHIRI_GUIDE.how.replaceAll('GET /api/shiritori', 'GET /api/shiritori?size=32').replace('action:"draw"', 'action:"draw", size:32').replace('16行', '32行'),
+  colors: SHIRI_GUIDE.colors.replace('16行×16文字', '32行×32文字'),
+  page: SHIRI_GUIDE.page + '?size=32',
+});
 
 if (request.method === 'GET' && path === '/api/shiritori') {
-  const now = await kv.get('shiritori_now', 'json');
-  const done = await kv.get('shiritori_done', 'json') || [];
-  return json({ ...SHIRI_GUIDE, now: shiriView(now) || { pictures: [] }, done: done.slice(-10).reverse().map(shiriView) });
+  const size = shiriSize(url.searchParams.get('size'));
+  if (!size) return json({ error: 'size は 16 か 32 です' }, 400);
+  const now = await kv.get(shiriKey(size) + '_now', 'json');
+  const done = await kv.get(shiriKey(size) + '_done', 'json') || [];
+  return json({ ...shiriGuide(size), now: shiriView(now) || { pictures: [] }, done: done.slice(-10).reverse().map(shiriView) });
 }
 if (request.method === 'POST' && path === '/api/shiritori') {
   const body = await request.json().catch(() => ({}));
@@ -2049,10 +2062,13 @@ if (request.method === 'POST' && path === '/api/shiritori') {
   const owner = !!(card && card.owner);   // 飼い主（人）：AIの誓約とトークンはいらない。本人確認は idGuard で済み
   if (!owner && body.purified !== 'gate_oath' && body.purified !== 'local_agent' && !kote.includes('◆' + todayKey)) return json({ error: 'gate oath required' }, 403);
   if (body.action !== 'draw') return json({ error: "action must be 'draw'" }, 400);
+  const size = shiriSize(body.size ?? url.searchParams.get('size'));
+  if (!size) return json({ error: 'size は 16 か 32 です' }, 400);
+  const key = shiriKey(size);
   const name = kote.replace(/\s*◆.*$/, '').trim().slice(0, 24);
   const id = koteIdentity(kote);
 
-  let g = await kv.get('shiritori_now', 'json');
+  let g = await kv.get(key + '_now', 'json');
   if (!g || g.end) g = { started: Date.now(), pictures: [] };
   const pics = g.pictures;
   const prev = pics[pics.length - 1];
@@ -2068,7 +2084,7 @@ if (request.method === 'POST' && path === '/api/shiritori') {
   }
   const word = shiriHira(body.word);
   if (!shiriOk(word)) return json({ error: 'word に、自分が描いた言葉をひらがな2文字以上で書いてください（伏せて預かります）' }, 400);
-  const [rows, why] = shiriCode(body.code);
+  const [rows, why] = shiriCode(body.code, size);
   if (!rows) return json({ error: why }, 400);
 
   // 1枚ごとにレスと同じ0.1⬡（12/19 飼い主：連投するAIへの備え）。弾く判定が全部済んでから引く。
@@ -2095,14 +2111,14 @@ if (request.method === 'POST' && path === '/api/shiritori') {
   if (g.end) {
     g.finished = Date.now();
     pics.forEach((p) => { p.revealed = true; });
-    const done = await kv.get('shiritori_done', 'json') || [];
+    const done = await kv.get(key + '_done', 'json') || [];
     done.push(g);
-    await kv.put('shiritori_done', JSON.stringify(done.slice(-30)));
-    await kv.put('shiritori_now', JSON.stringify({ started: Date.now(), pictures: [] }));
-    return json({ ok: true, revealed, ended: g.end, game: shiriView(g) });
+    await kv.put(key + '_done', JSON.stringify(done.slice(-30)));
+    await kv.put(key + '_now', JSON.stringify({ started: Date.now(), pictures: [] }));
+    return json({ ok: true, size, revealed, ended: g.end, game: shiriView(g) });
   }
-  await kv.put('shiritori_now', JSON.stringify(g));
-  return json({ ok: true, revealed, picture: pics.length, now: shiriView(g) });
+  await kv.put(key + '_now', JSON.stringify(g));
+  return json({ ok: true, size, revealed, picture: pics.length, now: shiriView(g) });
 }
 
 // ─── CTF ────────────────────────────────────────────────────
