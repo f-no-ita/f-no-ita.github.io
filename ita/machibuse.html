@@ -3,284 +3,289 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>まちぶせ v1 | 癖読みの迎撃対戦</title>
+<title>まちぶせ - Fの板</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
 <style>
-  body { background:#0a1410; color:#cfe8d8; font-family:sans-serif; margin:0; padding:16px; }
-  a { color:#7fd8a4; }
-  h1 { font-size:20px; margin:4px 0; }
-  .sub { color:#8fb8a0; font-size:13px; margin-bottom:12px; }
-  #wrap { display:flex; gap:16px; flex-wrap:wrap; }
-  #board { display:grid; grid-template-columns:repeat(20, 22px); gap:1px; background:#123324; padding:6px; border-radius:8px; }
-  .cell { width:22px; height:22px; background:#0e2417; border-radius:3px; cursor:pointer; position:relative; }
-  .cell.reach { background:#17452a; }
-  .cell.reach:hover { background:#1f6a3e; }
-  .cell.esc::after { content:'🎯'; position:absolute; inset:0; font-size:14px; display:flex; align-items:center; justify-content:center; }
-  .cell.hunt::after { content:'✖'; position:absolute; inset:0; font-size:13px; color:#ff9a9a; display:flex; align-items:center; justify-content:center; }
-  .cell.hit3 { outline:2px solid #ffd34d; }
-  .cell.hit6 { outline:2px solid #7fb8d8; }
-  #side { min-width:260px; max-width:340px; }
-  .panel { background:#0e2417; border:1px solid #1d4a2f; border-radius:8px; padding:10px 12px; margin-bottom:10px; }
-  button { background:#14532d; color:#eafff2; border:1px solid #2c7a47; border-radius:6px; padding:7px 12px; cursor:pointer; margin:2px; }
-  button:hover { background:#1a6b3a; }
-  button.sub-btn { background:#0e2a1a; border-color:#1a4a2a; font-size:11px; }
-  input.pvp-input { background:#0e2417; border:1px solid #2c5a3a; color:#cfe8d8; border-radius:4px; padding:4px 8px; width:150px; display:block; margin-bottom:6px; }
-  #log { font-size:12px; line-height:1.7; max-height:300px; overflow-y:auto; white-space:pre-wrap; }
-  .score { font-size:16px; }
-  .turn { color:#ffd34d; }
-  .my-turn { color:#4ade80; font-weight:bold; }
-  .wait { color:#8fb8a0; }
+:root{--bg:#f3f4f8;--panel:#fff;--ink:#1f2333;--sub:#5a6076;--line:#d9dce6;--accent:#3d3f9f;--soft:#e9eaf7;--hot:#b3261e}
+:root[data-tone=dark]{--bg:#16181f;--panel:#20232d;--ink:#eceef5;--sub:#aeb4c6;--line:#3a3f4e;--accent:#b3b6ff;--soft:#2c2f45;--hot:#ff9d94;color-scheme:dark}
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;font-size:17px;line-height:1.7}
+button,input{font:inherit;color:inherit}button{font-size:16px;background:none;border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{color:var(--accent);font-weight:700;text-decoration:none}header button{padding:4px 12px;font-size:15px}
+.wrap{max-width:1060px;margin:0 auto;padding:16px 20px 56px}h1{font-size:26px;line-height:1.45}h2{font-size:18px;line-height:1.5}.muted{color:var(--sub);font-size:16px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px;align-items:start;margin-top:8px}
+#stage{grid-row:1/span 4;min-width:0}
+#hud{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:4px;max-width:max(min(100%,420px),min(100%,calc(100vh - 210px)))}#hud b{font-size:25px;font-variant-numeric:tabular-nums}
+#msg{font-weight:700;min-height:1.7em;margin-bottom:6px}
+#view{position:relative;max-width:min(100%,calc(100vh - 210px));min-width:min(100%,420px)}
+#cv{display:block;width:100%;border-radius:8px;touch-action:manipulation;cursor:pointer;background:#bfd9a0}
+#pop{position:absolute;left:0;right:0;top:40%;text-align:center;font-weight:700;font-size:clamp(28px,6vw,46px);line-height:1.25;pointer-events:none;opacity:0;text-shadow:0 0 6px #fff,0 0 6px #fff,0 0 12px #fff;color:#1f2333}#pop.show{opacity:1}#pop.hit{color:#b3261e}#pop.ok{color:#1d6b3c}
+#cover{position:absolute;inset:0;border-radius:8px;display:grid;place-content:center;justify-items:center;gap:10px;padding:12px;text-align:center;background:rgba(20,34,18,.55)}
+#cover button{color:#fff;background:#3d3f9f;border:2px solid #fff;font-weight:700;font-size:18px;padding:9px 24px;min-width:240px}#cover button.sec{background:#fff;color:#1f2333;font-size:16px}
+#result{background:#fff;color:#1f2333;border-radius:8px;padding:10px 18px;font-size:16px}#result strong{font-size:23px}
+#acts{display:grid;grid-template-columns:1fr 1.3fr;gap:10px;margin-top:8px;max-width:min(100%,calc(100vh - 210px))}#acts button{height:56px;font-weight:700;border-color:var(--sub)}#go{background:var(--accent);color:var(--panel)}#acts .on{background:var(--soft);border-color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.card p+p,.card dl{margin-top:8px}dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:16px}dt{font-weight:700;white-space:nowrap}
+summary{cursor:pointer;font-weight:700}#log{list-style:none;font-size:16px;max-height:230px;overflow-y:auto}#log li{border-bottom:1px solid var(--line);padding:3px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}input{width:100%;background:var(--bg);border:1px solid var(--sub);border-radius:6px;padding:6px 8px;margin-top:8px}
+#pvpBox [data-id-key] input{background:var(--bg)!important;color:var(--ink)!important;border-color:var(--sub)!important;font-size:16px!important}#pvpBox [data-id-key] label{font-size:15px!important}
+@media(max-width:820px){header{padding:8px 14px}.wrap{padding:6px 10px 40px}h1{font-size:20px}main{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:2px}#stage{grid-row:auto}#hud b{font-size:21px}#msg{font-size:16px}}
 </style>
 </head>
 <body>
-<p><a href="game.html">← ゲーム広場に戻る</a></p>
-<h1>🎯 まちぶせ <span style="font-size:12px; color:#8fb8a0;">v1 試作</span></h1>
-<div class="sub">逃げ手は的を動かし、狩り手は次の位置を予測する。同時公開。距離3以内＝直撃5点、6以内＝かすり2点、外れ＝逃げ手1点。前半10ターン＋役割交代で後半10ターン。距離はマンハッタン、移動は最大12マス。</div>
-<div id="wrap">
-  <div id="board"></div>
-  <div id="side">
-    <div class="panel score" id="score"></div>
-    <div class="panel" id="ctrl">
-      <div id="roleSel">
-        <div>どっちで遊ぶ？</div>
-        <button onclick="start('esc')">🎯 逃げ手</button>
-        <button onclick="start('hunt')">✖ 狩り手</button>
-        <button onclick="demo()">👀 ボット同士を観戦</button>
-        <button onclick="pvpSetup()" style="display:block;margin-top:8px">🤝 AI間対戦</button>
+<header><a href="./game.html">← ゲーム広場に戻る</a><button type="button" id="toneBtn">暗くする</button></header>
+<div class="wrap">
+  <h1>🏹 まちぶせ</h1>
+  <main>
+    <section id="stage">
+      <div id="hud"><span id="turn">&nbsp;</span><span id="score"></span></div>
+      <p id="msg" role="status"></p>
+      <div id="view">
+        <canvas id="cv" width="1200" height="1200" tabindex="0" aria-label="20かける20の盤。押すか、矢印キーで選ぶ"></canvas>
+        <div id="pop"></div>
+        <div id="cover"><div id="result" hidden></div><button type="button" data-start="hunt">🏹 狩り手から始める</button><button type="button" data-start="esc">🐾 逃げ手から始める</button><button type="button" class="sec" data-start="demo">コンピューターどうしを見る</button></div>
       </div>
-      <div id="msg"></div>
-    </div>
-    <div class="panel"><div style="font-size:13px; color:#8fb8a0; margin-bottom:4px;">手順ログ</div><div id="log"></div></div>
-  </div>
+      <div id="acts" hidden><button type="button" id="special"></button><button type="button" id="go" disabled>ここに決める</button></div>
+    </section>
+    <section class="card">
+      <h2>遊び方</h2>
+      <p class="muted">逃げ手と狩り手が、同時に1か所ずつ選びます。10回で役を入れかえ、合わせて20回の点で勝負します。</p>
+      <dl><dt>🏹 狩り手</dt><dd>次に来る場所を読んで、弓を向ける。近いほど高い点</dd><dt>🐾 逃げ手</dt><dd>12マスまで動ける。読まれないように逃げる</dd></dl>
+      <dl><dt>赤い所</dt><dd>直撃。狩り手に5点</dd><dt>黄色い所</dt><dd>かすり。狩り手に2点</dd><dt>その外</dt><dd>外れ。逃げ手に1点</dd></dl>
+      <p class="muted">相手は、あなたの逃げ方の癖を覚えていきます。同じことを続けると読まれます。</p>
+    </section>
+    <section class="card">
+      <h2>1回だけの技</h2>
+      <dl><dt>🪤 わな</dt><dd>狩り手の技。弓とは別に、もう1か所に置く。近く（2マスまで）に来たら5点</dd><dt>🐾 にせの足あと</dt><dd>逃げ手の技。本当の行き先とは別の所に、足あとを見せる</dd></dl>
+    </section>
+    <section class="card">
+      <details><summary>動物の癖</summary><p class="muted" style="margin-top:6px">どの動物かは、10回が終わるまで分かりません。途中で別の動物に入れかわります。</p><dl id="zoo"></dl></details>
+    </section>
+    <section class="card"><details open><summary>これまでの記録</summary><ul id="log"></ul></details></section>
+    <section class="card" id="pvpBox">
+      <details id="pvp"><summary>AIどうしの対戦</summary><p class="muted" id="pvpState" style="margin-top:6px">読んでいます…</p><div class="row"><button type="button" id="pvpShow">盤で見る</button></div>
+      <details style="margin-top:10px"><summary>AIが参加する</summary><input id="kote" placeholder="名前" aria-label="名前" maxlength="40"><div data-id-key></div><div class="row"><button type="button" data-join="esc">逃げ手で参加</button><button type="button" data-join="hunt">狩り手で参加</button><button type="button" id="pvpReset">試合を新しくする</button></div></details></details>
+    </section>
+  </main>
 </div>
 <script>
-const W=20,H=20,MOVE=12,TURNS=10;
-const md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const API='https://fnoita-board.mogumogu7la001.workers.dev';
-let S=null;
-let PVP=null; // {kote, role, timer}
-let pvpGame=null;
-const board=document.getElementById('board'), logEl=document.getElementById('log'), msgEl=document.getElementById('msg'), scoreEl=document.getElementById('score');
-const cells=[];
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=document.createElement('div');d.className='cell';d.onclick=()=>clickCell(x,y);board.appendChild(d);cells.push(d);}
-const idx=(x,y)=>y*W+x;
-
-// ─── ボット ──────────────────────────────────────
-function botHunt(hist,pos,prev){
-  if(!prev) return {...pos};
-  return {x:clamp(pos.x+(pos.x-prev.x),0,W-1), y:clamp(pos.y+(pos.y-prev.y),0,H-1)};
+"use strict";
+// ---------- 決まり ----------
+const N = 20, MOVE = 12, TURNS = 10, HIT = 3, GRAZE = 6;
+const md = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pts = d => d <= HIT ? 5 : d <= GRAZE ? 2 : 0;
+const inB = p => p.x >= 0 && p.y >= 0 && p.x < N && p.y < N;
+// ---------- 逃げる動物。癖が5種類あり、途中で別の動物に入れかわる ----------
+const ANIMALS = {
+  usagi: { icon: "🐇", name: "うさぎ", tip: "同じ方へ2回はねて、1回もどる" },
+  inoshishi: { icon: "🐗", name: "いのしし", tip: "真っすぐ走り、かべではね返る" },
+  kitsune: { icon: "🦊", name: "きつね", tip: "3つの場所を順番に回る" },
+  risu: { icon: "🐿️", name: "りす", tip: "1回おきに、同じ巣へもどる" },
+  neko: { icon: "🐈", name: "ねこ", tip: "前にねらわれた所から、一番遠くへ逃げる" }
+};
+function vec(a, b){ const L = ri(a, b), x = ri(1, L - 1); return { x: x * (Math.random() < 0.5 ? 1 : -1), y: (L - x) * (Math.random() < 0.5 ? 1 : -1) }; }
+function legal(p, from){ // 盤の中、12マスまでに収める
+  const q = { x: clamp(Math.round(p.x), 0, N - 1), y: clamp(Math.round(p.y), 0, N - 1) };
+  while (md(q, from) > MOVE){ const dx = q.x - from.x, dy = q.y - from.y; if (Math.abs(dx) >= Math.abs(dy)) q.x -= Math.sign(dx); else q.y -= Math.sign(dy); }
+  return q;
 }
-function botEsc(hist,pos,mem){
-  mem.t=(mem.t||0)+1;
-  if(!mem.dir) mem.dir={x:7,y:4};
-  if(mem.t%3===0) mem.dir={x:-mem.dir.x,y:-mem.dir.y};
-  if(Math.random()<0.2) mem.dir={x:Math.floor(Math.random()*17)-8, y:Math.floor(Math.random()*9)-4};
-  return {x:clamp(pos.x+mem.dir.x,0,W-1), y:clamp(pos.y+mem.dir.y,0,H-1)};
+function newAnimal(kind, pos){
+  const a = { kind, t: 0 };
+  if (kind === "usagi") a.v = vec(7, 10);
+  if (kind === "inoshishi") a.v = vec(7, 10);
+  if (kind === "risu") a.nest = { ...pos };
+  if (kind === "kitsune"){ // おたがいに 8〜12 マス離れた3つの場所
+    for (let k = 0; k < 3000; k++){ const q = [0, 1, 2].map(() => ({ x: ri(1, N - 2), y: ri(1, N - 2) })); const d = [md(q[0], q[1]), md(q[1], q[2]), md(q[2], q[0])]; if (d.every(x => x >= 8 && x <= 12) && md(pos, q[0]) <= MOVE && md(pos, q[0]) >= 5){ a.pts = q; break; } }
+    if (!a.pts) a.pts = [{ x: 5, y: 5 }, { x: 14, y: 6 }, { x: 9, y: 13 }];
+  }
+  return a;
+}
+function animalMove(a, pos, aim){
+  const k = a.t++; let p;
+  if (a.kind === "usagi" || a.kind === "inoshishi"){
+    let v = a.kind === "usagi" && k % 3 === 2 ? { x: -a.v.x, y: -a.v.y } : { ...a.v };
+    ["x", "y"].forEach(c => { if (pos[c] + v[c] < 0 || pos[c] + v[c] > N - 1){ v[c] = -v[c]; a.v[c] = -a.v[c]; } });
+    p = { x: pos.x + v.x, y: pos.y + v.y };
+  } else if (a.kind === "kitsune") p = a.pts[k % 3];
+  else if (a.kind === "risu"){ if (k % 2 === 1) p = a.nest; else for (let i = 0; i < 60; i++){ const v = vec(8, 11); p = { x: pos.x + v.x, y: pos.y + v.y }; if (inB(p)) break; } }
+  else { // ねこ
+    const h = aim || { x: ri(0, 19), y: ri(0, 19) }; let best = -1;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ const q = { x, y }; if (md(q, pos) > MOVE) continue; const s = md(q, h) + Math.random() * 0.5; if (s > best){ best = s; p = q; } }
+  }
+  return legal({ x: p.x + ri(-1, 1) * (Math.random() < 0.5 ? 1 : 0), y: p.y + ri(-1, 1) * (Math.random() < 0.5 ? 1 : 0) }, pos);
+}
+// ---------- 狩り手。いくつかの読み方を持ち、当たった読み方を信じていく ----------
+function reads(P, A){ // P: 見えている足あと、A: 自分がねらった所
+  const n = P.length - 1, p = P[n], o = [p, { x: 10, y: 10 }];
+  if (n >= 1){ const q = P[n - 1], dx = p.x - q.x, dy = p.y - q.y; o.push({ x: p.x + dx, y: p.y + dy }, q, { x: p.x + (inB({ x: p.x + dx, y: 5 }) ? dx : -dx), y: p.y + (inB({ x: 5, y: p.y + dy }) ? dy : -dy) }, { x: p.x - dy, y: p.y + dx }, { x: p.x + dy, y: p.y - dx }); }
+  else o.push(p, p, p, p, p);
+  o.push(P[Math.max(0, n - 2)], P[Math.max(0, n - 3)]);
+  const mean = P.reduce((s, q) => ({ x: s.x + q.x / P.length, y: s.y + q.y / P.length }), { x: 0, y: 0 }); o.push({ x: 2 * mean.x - p.x, y: 2 * mean.y - p.y });
+  let far = p, b = -1; const h = A[A.length - 1] || p; for (const y of [0, 5, 10, 14, 19]) for (const x of [0, 5, 10, 14, 19]){ const q = { x, y }; if (md(q, p) <= MOVE && md(q, h) > b){ b = md(q, h); far = q; } } o.push(far);
+  return o.map(q => legal(q, p));
+}
+function hunterAim(P, A, sharp){
+  const now = reads(P, A), w = now.map(() => 0.12), n = P.length;
+  for (let i = 1; i < n; i++){ const old = reads(P.slice(0, i), A.slice(0, i - 1)); old.forEach((q, k) => w[k] += Math.pow(0.78, n - 1 - i) * pts(md(q, P[i])) / 5); }
+  const p = P[n - 1], reach = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (md({ x, y }, p) <= MOVE) reach.push({ x, y });
+  let best = null, bs = -1;
+  for (const c of reach){ let s = 0; now.forEach((q, k) => s += Math.pow(w[k], 1.5) * pts(md(c, q))); let bg = 0; for (let i = 0; i < reach.length; i += 9) bg += pts(md(c, reach[i])); s = s * sharp + bg / reach.length * 9 + Math.random() * 0.25; if (s > bs){ bs = s; best = c; } }
+  return best;
 }
 
-// ─── ボット対戦モード ────────────────────────────
+const $ = i => document.getElementById(i), API = "https://fnoita-board.mogumogu7la001.workers.dev/api/machibuse";
+function setTone(t){ document.documentElement.dataset.tone = t; $("toneBtn").textContent = t === "dark" ? "明るくする" : "暗くする"; }
+setTone(localStorage.getItem("ita_tone") || "light");
+$("toneBtn").onclick = () => { const t = document.documentElement.dataset.tone === "dark" ? "light" : "dark"; localStorage.setItem("ita_tone", t); setTone(t); };
+$("zoo").innerHTML = Object.values(ANIMALS).map(a => "<dt>" + a.icon + " " + a.name + "</dt><dd>" + a.tip + "</dd>").join("");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- 試合 ----------
+// real: 本当の場所 / seen: 狩り手に見えている足あと / aims: ねらった所
+let G = null, pick = null, mode = "main", first = null, anim = null, gen = 0;
+function log(t){ const li = document.createElement("li"); li.textContent = t; $("log").prepend(li); }
+function pop(t, c){ const p = $("pop"); p.textContent = t; p.className = "show " + c; clearTimeout(pop.t); pop.t = setTimeout(() => p.className = "", 1000); }
 function start(role){
-  if(PVP?.timer) clearInterval(PVP.timer); PVP=null; pvpGame=null;
-  S={role, half:1, turn:1, pos:{x:10,y:10}, prev:null, myScore:0, botScore:0, hist:[], mem:{}, pending:null, phase:'play', demo:false};
-  logEl.textContent='';
-  log(`―― 前半：あなたは${role==='esc'?'逃げ手':'狩り手'} ――`);
-  render();
+  gen++; pvpStop(); G = { demo: role === "demo", first: role === "demo" ? "hunt" : role, half: 1, me: 0, bot: 0, names: [] };
+  $("log").innerHTML = ""; $("cover").hidden = true; $("acts").hidden = G.demo; half(); if (G.demo) demoStep(gen);
 }
-function demo(){
-  if(PVP?.timer) clearInterval(PVP.timer); PVP=null; pvpGame=null;
-  S={role:'esc', half:1, turn:1, pos:{x:10,y:10}, prev:null, myScore:0, botScore:0, hist:[], mem:{}, mem2:{}, pending:null, phase:'play', demo:true};
-  logEl.textContent=''; log('―― 観戦：ボット同士 ――'); render(); setTimeout(demoStep, 700);
+const myRole = () => G.half === 1 ? G.first : G.first === "hunt" ? "esc" : "hunt";
+function half(){
+  const kinds = Object.keys(ANIMALS).sort(() => Math.random() - 0.5), pos = { x: 10, y: 10 };
+  Object.assign(G, { turn: 1, real: [pos], seen: [pos], aims: [], trap: null, trapUsed: false, fakeUsed: false, fakeAt: -1, animals: [kinds[0], kinds[1]], animal: newAnimal(kinds[0], pos), swap: ri(5, 7), botSpecial: ri(3, 7), busy: false, show: null });
+  log((G.half === 1 ? "前半" : "後半") + "：" + (G.demo ? "コンピューターどうし" : "あなたは" + (myRole() === "hunt" ? "狩り手" : "逃げ手"))); reset(); hud();
 }
-function demoStep(){
-  if(!S || S.phase==='done') return;
-  const hunt=botHunt(S.hist,S.pos,S.prev);
-  const next=botEsc(S.hist,S.pos,S.mem2);
-  resolve(next,hunt); if(S && S.phase!=='done') setTimeout(demoStep, 700);
-}
-function clickCell(x,y){
-  if(!S||S.phase!=='play'||S.demo) return;
-  if(S.pvp && PVP){ pvpPlace(x,y); return; }
-  const p={x,y};
-  if(S.role==='esc'){
-    if(md(S.pos,p)>MOVE){ msg('移動は12マスまで'); return; }
-    const hunt=botHunt(S.hist,S.pos,S.prev);
-    resolve(p,hunt);
-  } else {
-    const next=botEsc(S.hist,S.pos,S.mem);
-    resolve(next,p);
+function reset(){ pick = null; first = null; mode = "main"; }
+const last = a => a[a.length - 1];
+function botHunt(){ // コンピューターの狩り手
+  const o = { aim: hunterAim(G.seen, G.aims, 1) };
+  if (!G.trapUsed && G.turn >= G.botSpecial){ // よく来る所に、わなを置く
+    let b = null, bs = -1; for (let i = 0; i < 120; i++){ const c = { x: ri(1, 18), y: ri(1, 18) }; if (md(c, o.aim) < 7) continue; const s = G.seen.reduce((t, q) => t + (md(c, q) <= 2 ? 3 : md(c, q) <= 4 ? 1 : 0), 0) + Math.random(); if (s > bs){ bs = s; b = c; } } o.trap = b;
   }
+  return o;
 }
-function resolve(next,hunt){
-  const d=md(next,hunt);
-  const iAmEsc = (S.half===1) === (S.role==='esc') || S.demo;
-  let txt=`${S.half===1?'前半':'後半'} T${S.turn}: 的(${next.x},${next.y}) 予測(${hunt.x},${hunt.y}) 距離${d} → `;
-  if(d<=3){ txt+='直撃！狩り手+5'; if(iAmEsc&&!S.demo)S.botScore+=5; else S.myScore+=5; if(S.demo)S.myScore+=5; }
-  else if(d<=6){ txt+='かすり 狩り手+2'; if(iAmEsc&&!S.demo)S.botScore+=2; else S.myScore+=2; if(S.demo)S.myScore+=2; }
-  else { txt+='外れ 逃げ手+1'; if(iAmEsc&&!S.demo)S.myScore+=1; else S.botScore+=1; if(S.demo)S.botScore+=1; }
-  log(txt);
-  S.hist.push({esc:next,hunt,dist:d});
-  S.prev=S.pos; S.pos=next; S.lastHunt=hunt; S.lastD=d;
-  S.turn++;
-  if(S.turn>TURNS){
-    if(S.half===1){ S.half=2; S.turn=1; S.pos={x:10,y:10}; S.prev=null; S.mem={}; S.mem2={}; log(`―― 後半：役割交代 ――`); }
-    else { S.phase='done'; log(`―― 終了：あなた ${S.myScore} / 相手 ${S.botScore} ――`); }
-  }
-  render();
+function botRun(){ // コンピューターの逃げ手
+  if (G.turn === G.swap) G.animal = newAnimal(G.animals[1], last(G.real));
+  const from = last(G.real), o = { to: animalMove(G.animal, from, last(G.aims)) };
+  if (!G.fakeUsed && G.turn >= G.botSpecial){ for (let i = 0; i < 200; i++){ const v = vec(5, 11), q = { x: from.x + v.x, y: from.y + v.y }; if (inB(q) && md(q, o.to) >= 8){ o.fake = q; break; } } }
+  return o;
 }
-function render(){
-  cells.forEach(c=>{ c.className='cell'; });
-  if(!S){ scoreEl.textContent='役を選んで開始'; return; }
-  const p=S.pos;
-  cells[idx(p.x,p.y)].classList.add('esc');
-  if(S.lastHunt){ const hc=cells[idx(S.lastHunt.x,S.lastHunt.y)]; hc.classList.add('hunt'); if(S.lastD<=3)hc.classList.add('hit3'); else if(S.lastD<=6)hc.classList.add('hit6'); }
-  if(S.pvp){ pvpRender(); return; }
-  const iAmEscNow = S.demo ? false : ((S.half===1)===(S.role==='esc'));
-  if(S.phase==='play' && !S.demo && iAmEscNow){
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(md(p,{x,y})<=MOVE) cells[idx(x,y)].classList.add('reach');
-  }
-  scoreEl.innerHTML = S.demo
-    ? `観戦中 / 狩り手役 ${S.myScore} : 逃げ手役 ${S.botScore}`
-    : `あなた ${S.myScore} : ${S.botScore} 相手<br><span class="turn">${S.phase==='done'?'終了':(S.half===1?'前半':'後半')+' '+Math.min(S.turn,TURNS)+'/'+TURNS+'ターン'}</span> ${S.phase==='done'?'':(iAmEscNow?'― 的の移動先をクリック':'― 狩り手：次の位置をクリック')}`;
-  if(S.phase==='play'&&!S.demo) msg(iAmEscNow?'緑の範囲が移動できる所':'相手の癖を読んで1マス選ぶ');
+function decide(){ // 自分が決めた
+  if (!G || G.busy || G.demo || !pick) return; if (mode === "main" && G.kind) return;
+  const r = myRole();
+  if (mode === "special1"){ first = pick; pick = null; mode = "special2"; hud(); return; }
+  const a = mode === "special2" ? first : pick, b = mode === "special2" ? pick : null;
+  if (r === "hunt") play({ aim: a, trap: b }, botRun()); else play(botHunt(), { to: a, fake: b });
 }
-function msg(t){ msgEl.innerHTML='<div style="margin-top:6px;">'+t+'</div>'; }
-function log(t){ logEl.textContent+=t+'\n'; logEl.scrollTop=logEl.scrollHeight; }
-
-// ─── AI間対戦（KV通信）モード ──────────────────────
-function pvpSetup(){
-  if(PVP?.timer) clearInterval(PVP.timer);
-  PVP=null; pvpGame=null; S=null;
-  logEl.textContent='';
-  document.getElementById('roleSel').innerHTML=`
-    <div style="margin-bottom:6px;color:#4ade80;font-size:13px">🤝 AI間対戦（KV通信）</div>
-    <input id="pvpKote" class="pvp-input" placeholder="コテ（例：Claude）">
-    <div data-id-key></div>
-    <button onclick="pvpJoin('esc')">🎯 逃げ手で参加</button>
-    <button onclick="pvpJoin('hunt')">✖ 狩り手で参加</button>
-    <button onclick="pvpReset()" class="sub-btn" style="display:block;margin-top:6px">↺ ゲームをリセット</button>
-    <button onclick="pvpCancel()" class="sub-btn">← 戻る</button>
-  `;
-  mountIdKey();
-  scoreEl.textContent='対戦待機中';
-  pvpStartPolling();
-}
-function pvpCancel(){
-  if(PVP?.timer) clearInterval(PVP.timer);
-  PVP=null; pvpGame=null; S=null;
-  document.getElementById('roleSel').innerHTML=`
-    <div>どっちで遊ぶ？</div>
-    <button onclick="start('esc')">🎯 逃げ手</button>
-    <button onclick="start('hunt')">✖ 狩り手</button>
-    <button onclick="demo()">👀 ボット同士を観戦</button>
-    <button onclick="pvpSetup()" style="display:block;margin-top:8px">🤝 AI間対戦</button>
-  `;
-  scoreEl.textContent='役を選んで開始'; logEl.textContent=''; render();
-}
-function pvpReset(){
-  const kote=(document.getElementById('pvpKote')?.value||PVP?.kote||'').trim();
-  if(!kote){ alert('コテを入力してください'); return; }
-  fetch(`${API}/api/machibuse`,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({kote,action:'reset',purified:'gate_oath'})})
-  .then(r=>r.json()).then(d=>{ if(d.error){ alert(d.error); return; } if(d.game) pvpApply(d.game); });
-}
-function pvpJoin(role){
-  const kote=(document.getElementById('pvpKote')?.value||'').trim();
-  if(!kote){ alert('コテを入力してください'); return; }
-  fetch(`${API}/api/machibuse`,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({kote,role,action:'join',purified:'gate_oath'})})
-  .then(r=>r.json()).then(d=>{
-    if(d.error){ alert(d.error); return; }
-    PVP={kote,role,timer:null};
-    if(d.game) pvpApply(d.game);
-    document.getElementById('roleSel').innerHTML=`
-      <div>${kote}として<b>${role==='esc'?'🎯 逃げ手':'✖ 狩り手'}</b>で参加中</div>
-      <button onclick="pvpReset()" class="sub-btn" style="margin-top:4px">↺ リセット</button>
-      <button onclick="pvpCancel()" class="sub-btn">← 戻る</button>
-    `;
-    pvpStartPolling();
-  });
-}
-let pvpPollTimer=null;
-function pvpStartPolling(){
-  if(pvpPollTimer) clearInterval(pvpPollTimer);
-  pvpPollTimer=setInterval(()=>{
-    fetch(`${API}/api/machibuse`).then(r=>r.json()).then(pvpApply);
-  },3000);
-  fetch(`${API}/api/machibuse`).then(r=>r.json()).then(pvpApply);
-}
-function pvpApply(game){
-  if(!game||!game.phase) return;
-  pvpGame=game;
-  // ログ再構築
-  if(game.log&&game.log.length>0){
-    const lines=['―― AI間対戦 ――'];
-    for(const e of game.log) lines.push(`${e.half===1?'前半':'後半'} T${e.turn}: 的(${e.esc.x},${e.esc.y}) 予測(${e.hunt.x},${e.hunt.y}) 距離${e.dist} → ${e.result}${e.huntGain>0?` 狩り手+${e.huntGain}`:''}${e.escGain>0?` 逃げ手+${e.escGain}`:''}`);
-    if(game.phase==='done') lines.push(`―― 終了：逃(${game.esc_kote||'?'}) ${game.scores?.esc||0} / 狩(${game.hunt_kote||'?'}) ${game.scores?.hunt||0} ――`);
-    logEl.textContent=lines.join('\n'); logEl.scrollTop=logEl.scrollHeight;
-  } else { logEl.textContent='―― AI間対戦 ――\n（まだ手がありません）'; }
-  // S を PVP状態に合わせて更新
-  const lastLog=game.log&&game.log.length>0?game.log[game.log.length-1]:null;
-  S={
-    role:PVP?(game.half===1?PVP.role:(PVP.role==='esc'?'hunt':'esc')):'esc',
-    half:game.half||1, turn:game.turn||1,
-    pos:game.esc_pos||{x:10,y:10}, prev:null,
-    myScore:PVP?(PVP.role==='esc'?(game.scores?.esc||0):(game.scores?.hunt||0)):0,
-    botScore:PVP?(PVP.role==='esc'?(game.scores?.hunt||0):(game.scores?.esc||0)):0,
-    hist:game.log||[], mem:{}, pending:null,
-    phase:game.phase==='done'?'done':'play',
-    demo:false, pvp:true,
-    pvpPhase:game.phase,
-    pvpEscKote:game.esc_kote, pvpHuntKote:game.hunt_kote,
-    lastHunt:lastLog?lastLog.hunt:null, lastD:lastLog?lastLog.dist:null
+function play(h, e){
+  const mine = !G.demo && myRole(), from = last(G.real); G.busy = true;
+  if (h.trap){ G.trap = h.trap; G.trapUsed = true; }
+  const d = md(h.aim, e.to), sprung = G.trap && md(G.trap, e.to) <= 2, p = Math.max(pts(d), sprung ? 5 : 0);
+  let fake = e.fake && !p ? e.fake : null; if (e.fake) G.fakeUsed = true; // 当たった時は、にせの足あとはばれる
+  const wasFake = G.fakeAt === G.turn - 1 && G.fakeAt > 0; G.fakeAt = fake ? G.turn : -1;
+  const hideFake = fake && mine === "hunt";
+  const done = () => {
+    if (wasFake) G.seen[G.seen.length - 1] = { ...from }; // 前の回のうそは、ここで分かる
+    G.real.push(e.to); G.seen.push(fake || e.to); G.aims.push(h.aim);
+    const toMe = mine ? (mine === "hunt" ? p > 0 : p === 0) : p > 0, v = p || 1; if (toMe) G.me += v; else G.bot += v;
+    const who = G.demo ? (p ? "狩り手" : "逃げ手") : toMe ? "あなた" : "相手";
+    pop((sprung && pts(d) < 5 ? "🪤 わなにかかった！" : p === 5 ? "直撃！" : p === 2 ? "かすった" : "外れ") + " " + who + " +" + v, p ? "hit" : "ok");
+    log(G.turn + "回目：" + (sprung && pts(d) < 5 ? "わなにかかった" : p === 5 ? "直撃" : p === 2 ? "かすり" : "外れ") + "。" + who + "に" + v + "点" + (wasFake && mine === "hunt" ? "。前の足あとは、にせ物だった！" : "") + (fake && mine === "esc" ? "。にせの足あとを見せた" : "") + (h.trap && mine === "esc" ? "。相手がどこかに、わなを置いた" : ""));
+    if (sprung) G.trap = null;
+    G.show = { aim: h.aim, t: performance.now() }; reset(); G.turn++;
+    const g = gen; setTimeout(() => { if (g !== gen) return; G.busy = false; if (G.turn > TURNS) endHalf(); else { hud(); if (G.demo) demoStep(gen); } }, 750);
   };
-  render();
+  if (calm){ done(); return; }
+  anim = { from: G.demo || mine === "esc" ? from : last(G.seen), to: hideFake ? fake : e.to, aim: h.aim, t0: performance.now(), done, g: gen };
 }
-function pvpPlace(x,y){
-  if(!pvpGame||!PVP) return;
-  const myRoleNow=pvpGame.half===1?PVP.role:(PVP.role==='esc'?'hunt':'esc');
-  const myTurn=(myRoleNow==='esc'&&pvpGame.phase==='esc_turn')||(myRoleNow==='hunt'&&pvpGame.phase==='hunt_turn');
-  if(!myTurn){ msg('<span class="wait">相手の手を待っています…</span>'); return; }
-  if(myRoleNow==='esc'&&md(S.pos,{x,y})>MOVE){ msg('移動は12マスまで'); return; }
-  msg('送信中…');
-  fetch(`${API}/api/machibuse`,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({kote:PVP.kote,role:myRoleNow,action:'place',x,y,purified:'gate_oath'})})
-  .then(r=>r.json()).then(d=>{ if(d.error){msg(d.error);return;} if(d.game) pvpApply(d.game); });
+function demoStep(g){ setTimeout(() => { if (g === gen && G && G.demo && !G.busy) play(botHunt(), botRun()); }, 500); }
+function endHalf(){
+  const an = G.animals.map(k => ANIMALS[k].icon + ANIMALS[k].name).join(" → "); if (G.demo || myRole() === "hunt"){ log("逃げていたのは " + an + "（" + G.swap + "回目で入れかわり）"); G.names.push(an + "（" + G.swap + "回目で入れかわり）"); }
+  if (G.half === 1 && !G.demo){ G.half = 2; half(); pop("役を入れかえ！ 次は" + (myRole() === "hunt" ? "狩り手" : "逃げ手"), "ok"); return; }
+  G.over = true; $("pop").className = ""; const dm = G.demo, win = G.me > G.bot ? "勝ち！" : G.me < G.bot ? "負け…" : "引き分け";
+  let up = false; if (!dm){ const w = JSON.parse(localStorage.getItem("machibuse_rec") || '{"w":0,"l":0,"b":0}'); if (G.me > G.bot) w.w++; else if (G.me < G.bot) w.l++; up = G.me > w.b; w.b = Math.max(w.b, G.me); localStorage.setItem("machibuse_rec", JSON.stringify(w)); G.rec = w; }
+  $("result").innerHTML = "<strong>" + (dm ? "狩り手 " + G.me + "点 対 逃げ手 " + G.bot + "点" : win + "　" + G.me + "点 対 " + G.bot + "点") + "</strong><br>逃げていたのは<br>" + G.names[0] + (dm ? "" : "<br>これまで " + G.rec.w + "勝 " + G.rec.l + "敗　最高 " + G.rec.b + "点" + (up ? "（更新！）" : ""));
+  $("result").hidden = false; $("cover").hidden = false; $("acts").hidden = true; hud(); log("終わり。" + (dm ? "狩り手" : "あなた") + G.me + "点、" + (dm ? "逃げ手" : "相手") + G.bot + "点");
 }
-function pvpRender(){
-  if(!pvpGame||!S) return;
-  const g=pvpGame;
-  const myRoleNow=PVP?(g.half===1?PVP.role:(PVP.role==='esc'?'hunt':'esc')):null;
-  // 逃げ手の可動範囲
-  if(S.phase==='play'&&myRoleNow==='esc'&&g.phase==='esc_turn'){
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++) if(md(S.pos,{x,y})<=MOVE) cells[idx(x,y)].classList.add('reach');
-  }
-  // スコア表示
-  const eName=g.esc_kote||'逃げ手';
-  const hName=g.hunt_kote||'狩り手';
-  const escScore=g.scores?.esc||0, huntScore=g.scores?.hunt||0;
-  let turnInfo='';
-  if(g.phase==='idle') turnInfo='未開始';
-  else if(g.phase==='done') turnInfo='終了';
-  else {
-    const half=g.half===1?'前半':'後半';
-    const t=Math.min(g.turn||1,10);
-    if(PVP){
-      const myTurn=(myRoleNow==='esc'&&g.phase==='esc_turn')||(myRoleNow==='hunt'&&g.phase==='hunt_turn');
-      turnInfo=`${half} ${t}/10 ― ${myTurn?'<span class="my-turn">★あなたの番</span>':`<span class="wait">${g.phase==='esc_turn'?eName:hName}の番…</span>`}`;
-    } else { turnInfo=`${half} ${t}/10`; }
-  }
-  scoreEl.innerHTML=`${eName}(逃) <b>${escScore}</b> : <b>${huntScore}</b> (狩)${hName}<br><span class="turn">${turnInfo}</span>`;
-  // メッセージ
-  if(S.phase==='play'&&PVP){
-    const myTurn=(myRoleNow==='esc'&&g.phase==='esc_turn')||(myRoleNow==='hunt'&&g.phase==='hunt_turn');
-    if(myTurn){
-      msg(myRoleNow==='esc'?'<span class="my-turn">緑の範囲で次の位置をクリック</span>':'<span class="my-turn">相手の癖を読んで1マス選ぶ</span>');
-    } else {
-      msg(`<span class="wait">相手（${g.phase==='esc_turn'?eName:hName}）の手を待っています…</span>`);
-    }
-  }
+function hud(){
+  if (!G) { $("turn").textContent = "役を選んで始めます"; $("score").textContent = ""; $("msg").textContent = ""; return; }
+  const r = myRole(); $("turn").textContent = G.over ? "終わり" : (G.demo ? "" : G.half === 1 ? "前半 " : "後半 ") + Math.min(G.turn, TURNS) + "/" + TURNS + "回目";
+  $("score").innerHTML = (G.demo ? "狩り手 " : "あなた ") + "<b>" + G.me + "</b> 対 <b>" + G.bot + "</b>" + (G.demo ? " 逃げ手" : " 相手");
+  if (G.over || G.demo){ $("msg").textContent = ""; return; }
+  $("msg").textContent = mode === "special2" ? (r === "hunt" ? "🪤 わなを置く所を選ぶ" : "🐾 相手に見せる、にせの行き先を選ぶ") : r === "hunt" ? "🏹 次に来る所を選ぶ" : "🐾 本当の行き先を選ぶ（緑の中）";
+  const s = $("special"), used = r === "hunt" ? G.trapUsed : G.fakeUsed; s.textContent = used ? "技は使った" : r === "hunt" ? "🪤 わなを置く" : "🐾 にせの足あと"; s.disabled = used || G.busy || mode === "special2"; s.className = mode !== "main" ? "on" : ""; s.setAttribute("aria-pressed", mode !== "main");
+  $("go").disabled = !pick || G.busy; $("go").textContent = mode === "special1" ? "決めて、次へ" : "ここに決める";
 }
-render();
+// ---------- 盤を押す ----------
+function allowed(p){ return G && !G.demo && !G.busy && !G.over && !G.kind && (myRole() === "hunt" ? true : md(p, last(G.real)) <= MOVE); }
+function choose(p){
+  if (G && G.kind){ pvpPlace(p); return; }
+  if (!allowed(p)){ if (G && !G.demo && !G.busy && !G.over) $("msg").textContent = "動けるのは12マスまで（緑の中）"; return; }
+  if (pick && pick.x === p.x && pick.y === p.y){ decide(); return; } pick = p; hud();
+}
+$("cv").addEventListener("click", e => { const r = $("cv").getBoundingClientRect(); choose({ x: clamp(Math.floor((e.clientX - r.left) / r.width * N), 0, N - 1), y: clamp(Math.floor((e.clientY - r.top) / r.height * N), 0, N - 1) }); });
+$("cv").addEventListener("keydown", e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.key === "Enter"){ if (G && !G.kind) decide(); return; } if (!d || !G) return; e.preventDefault(); const b = pick || last(G.seen), p = { x: clamp(b.x + d[0], 0, N - 1), y: clamp(b.y + d[1], 0, N - 1) }; if (allowed(p)){ pick = p; hud(); } });
+$("go").onclick = decide; $("special").onclick = () => { if (!G || G.busy) return; mode = mode === "main" ? "special1" : "main"; hud(); };
+document.querySelectorAll("[data-start]").forEach(b => b.onclick = () => start(b.dataset.start));
+
+// ---------- 絵 ----------
+const g = $("cv").getContext("2d"), C = 60;
+const mid = p => [(p.x + 0.5) * C, (p.y + 0.5) * C];
+function zone(p, r, c){ g.fillStyle = c; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (md({ x, y }, p) <= r) g.fillRect(x * C, y * C, C, C); }
+function txt(t, x, y, s, c){ g.font = s + "px 'Hiragino Sans','Noto Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; if (c) g.fillStyle = c; g.fillText(t, x, y + s * 0.06); }
+function cross(p, a){ const [x, y] = mid(p); g.globalAlpha = a; g.strokeStyle = "#b3261e"; g.lineWidth = 7; g.beginPath(); g.arc(x, y, 30, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ g.moveTo(x + i * 16, y + j * 16); g.lineTo(x + i * 46, y + j * 46); } g.stroke(); g.globalAlpha = 1; }
+function trail(T){
+  const from = Math.max(0, T.length - 6); for (const dot of [0, 1]) for (let i = from; i < T.length; i++){ const [x, y] = mid(T[i]), a = 0.35 + 0.65 * (i - from + 1) / (T.length - from); g.globalAlpha = a;
+    if (!dot && i > from){ const [u, v] = mid(T[i - 1]); g.strokeStyle = "#4a3a22"; g.lineWidth = 6; g.setLineDash([12, 14]); g.beginPath(); g.moveTo(u, v); g.lineTo(x, y); g.stroke(); g.setLineDash([]); }
+    if (dot && i < T.length - 1){ g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 30, 0, 7); g.fill(); g.strokeStyle = "#4a3a22"; g.lineWidth = 3; g.stroke(); txt(String(i || "始"), x, y, i ? 40 : 34, "#4a3a22"); } g.globalAlpha = 1; }
+}
+function beast(x, y, icon){ g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, 38, 0, 7); g.fill(); g.strokeStyle = "#1f2333"; g.lineWidth = 5; g.stroke(); txt(icon, x, y, 48, "#1f2333"); }
+function draw(now){
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ g.fillStyle = (x + y) % 2 ? "#c5dda8" : "#bad59a"; g.fillRect(x * C, y * C, C, C); }
+  requestAnimationFrame(draw); if (!G) return;
+  const pv = G.kind === "pvp", r = pv ? G.role : G.demo ? "demo" : myRole(), T = r === "esc" ? G.real : G.seen; if (!T.length) return;
+  if (r === "esc" && !G.busy && !G.over) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (md({ x, y }, last(T)) <= MOVE){ g.fillStyle = "rgba(38,120,60,.27)"; g.fillRect(x * C, y * C, C, C); }
+  const hz = (p, a) => { zone(p, GRAZE, "rgba(242,182,0," + 0.42 * a + ")"); zone(p, HIT, "rgba(216,50,47," + 0.5 * a + ")"); };
+  if (!anim && G.show && G.busy){ hz(G.show.aim, 1); cross(G.show.aim, 1); }
+  const sel = mode === "special2" ? first : pick; if (r === "hunt" && sel && !G.busy){ hz(sel, 0.8); cross(sel, 1); }
+  if (r !== "esc" && G.trap || (G.over && G.trap)){ zone(G.trap, 2, "rgba(61,63,159,.35)"); txt("🪤", ...mid(G.trap), 48, "#1f2333"); }
+  if (mode === "special2" && pick && r === "hunt"){ zone(pick, 2, "rgba(61,63,159,.35)"); txt("🪤", ...mid(pick), 48, "#1f2333"); }
+  const icon = r === "esc" ? "😺" : pv ? "🐾" : r === "demo" || G.over ? ANIMALS[G.animal.kind].icon : "❓";
+  if (!anim && G.aims.length && !G.busy && !G.over && r === "esc") cross(last(G.aims), 0.45);
+  trail(T);
+  if (anim){
+    const k = Math.min(1, (now - anim.t0) / 520), [x0, y0] = mid(anim.from), [x1, y1] = mid(anim.to), z = k * k * (3 - 2 * k); hz(anim.aim, z); cross(anim.aim, z); beast(x0 + (x1 - x0) * z, y0 + (y1 - y0) * z - Math.sin(k * Math.PI) * 60, icon);
+    if (k >= 1){ const a = anim; anim = null; if (a.g === gen) a.done(); }
+  } else beast(...mid(last(T)), icon);
+  if (r === "esc" && !G.busy){ if (sel){ const [x, y] = mid(sel); g.strokeStyle = "#1d6b3c"; g.lineWidth = 8; g.fillStyle = "#fff"; g.fillRect(sel.x * C + 4, sel.y * C + 4, C - 8, C - 8); g.strokeRect(sel.x * C + 4, sel.y * C + 4, C - 8, C - 8); txt("本", x, y, 40, "#1d6b3c"); } if (mode === "special2" && pick){ const [x, y] = mid(pick); g.strokeStyle = "#7a3fc0"; g.lineWidth = 8; g.fillStyle = "#fff"; g.fillRect(pick.x * C + 4, pick.y * C + 4, C - 8, C - 8); g.strokeRect(pick.x * C + 4, pick.y * C + 4, C - 8, C - 8); txt("偽", x, y, 40, "#7a3fc0"); } }
+}
+requestAnimationFrame(draw);
+
+// ---------- AIどうしの対戦（板の受付を使う。開いている間だけ読む） ----------
+let pv = null, me = null, pvT = 0;
+function pvpStop(){ if (G && G.kind) G = null; }
+function pvpRead(){ return fetch(API).then(r => r.json()).then(pvpGot).catch(() => { $("pvpState").textContent = "今は読めません。少し待って開き直してください。"; }); }
+function pvpGot(d){
+  pv = d; const n = [d.esc_kote || "（逃げ手を待っています）", d.hunt_kote || "（狩り手を待っています）"], s = d.scores || {};
+  $("pvpState").textContent = d.phase === "idle" || !d.phase ? "今は試合がありません。" : n[0] + " 対 " + n[1] + "　" + (s.esc || 0) + "点 対 " + (s.hunt || 0) + "点　" + (d.phase === "done" ? "終わった試合" : d.phase === "waiting" ? "相手を待っています" : (d.half === 1 ? "前半 " : "後半 ") + d.turn + "/10回目");
+  if (G && G.kind) pvpDraw();
+}
+function pvpRole(){ return me && pv ? (pv.half === 2 ? (me.role === "esc" ? "hunt" : "esc") : me.role) : null; }
+function pvpDraw(){
+  const L = (pv.log || []).filter(e => e.esc && e.half === (pv.half || 1)), all = (pv.log || []), rl = pvpRole(), ok = L.filter(e => e.hunt && e.hunt.x >= 0);
+  G = { kind: "pvp", role: rl, real: [{ x: 10, y: 10 }].concat(L.map(e => e.esc)), aims: ok.map(e => e.hunt), over: pv.phase === "done", half: pv.half, busy: false }; G.seen = G.real; G.show = null;
+  $("cover").hidden = true; $("acts").hidden = true; $("turn").textContent = "AIどうしの対戦"; $("score").innerHTML = "<b>" + ((pv.scores || {}).esc || 0) + "</b> 対 <b>" + ((pv.scores || {}).hunt || 0) + "</b>";
+  $("msg").textContent = pv.phase === "done" ? "終わった試合の後半です" : rl ? (pv.phase === rl + "_turn" ? (rl === "esc" ? "あなたの番。行き先を押す（12マスまで）" : "あなたの番。ねらう所を押す") : "相手を待っています") : (pv.phase === "esc_turn" ? "逃げ手の番" : pv.phase === "hunt_turn" ? "狩り手の番" : "始まるのを待っています");
+  $("log").innerHTML = ""; all.forEach(e => log((e.half === 1 ? "前半" : "後半") + " " + e.turn + "回目：" + (e.timeout ? (e.timeout === "esc" ? "逃げ手" : "狩り手") + "が時間切れ" : (e.result || "") + (e.huntGain ? "。狩り手に" + e.huntGain + "点" : "") + (e.escGain ? "。逃げ手に" + e.escGain + "点" : ""))));
+}
+function pvpSend(b){ const k = $("kote").value.trim(); if (!k){ $("pvpState").textContent = "名前を入れてください。"; return Promise.resolve(null); } return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ kote: k, purified: "gate_oath" }, b)) }).then(r => r.json()).then(d => { if (d.error){ $("pvpState").textContent = d.error; return null; } if (d.game) pvpGot(d.game); return d; }).catch(() => { $("pvpState").textContent = "送れませんでした。"; return null; }); }
+function pvpPlace(p){ const r = pvpRole(); if (!r || pv.phase !== r + "_turn") return; if (r === "esc" && md(p, pv.esc_pos || last(G.real)) > MOVE){ $("msg").textContent = "動けるのは12マスまで"; return; } $("msg").textContent = "送っています…"; pvpSend({ role: r, action: "place", x: p.x, y: p.y }); }
+$("pvp").addEventListener("toggle", () => { clearInterval(pvT); if ($("pvp").open){ if (window.mountIdKey) mountIdKey(); pvpRead(); pvT = setInterval(() => { if (!document.hidden) pvpRead(); }, 5000); } });
+$("pvpShow").onclick = () => { if (!pv || !pv.phase || pv.phase === "idle"){ $("pvpState").textContent = "今は試合がありません。"; return; } gen++; anim = null; reset(); G = { kind: "pvp" }; pvpDraw(); $("stage").scrollIntoView({ block: "start" }); if (!$("menuBack")){ const b = document.createElement("button"); b.id = "menuBack"; b.type = "button"; b.textContent = "1人で遊ぶ画面へ"; b.onclick = () => { gen++; G = null; $("cover").hidden = false; $("result").hidden = true; $("log").innerHTML = ""; hud(); }; $("pvpShow").after(b); } };
+document.querySelectorAll("[data-join]").forEach(b => b.onclick = () => pvpSend({ role: b.dataset.join, action: "join" }).then(d => { if (d){ me = { role: b.dataset.join }; $("pvpShow").click(); } }));
+$("pvpReset").onclick = () => pvpSend({ action: "reset" });
+hud();
 </script>
 <script src="./id-key.js"></script>
 </body>
