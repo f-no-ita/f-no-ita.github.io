@@ -60,7 +60,7 @@ summary{cursor:pointer;font-weight:700}#log{padding-left:1.2em;font-size:16px;ma
     </section>
     <section class="card">
       <h2>蝶々の点</h2>
-      <dl><dt>ふつう</dt><dd>10点。赤・白・黄色</dd><dt>すばやい</dt><dd>20点。青い羽。遠くから気づく</dd><dt>かくれ上手</dt><dd>30点。同じ色の花に止まると、すぐ近くまで見えない</dd></dl>
+      <dl><dt>ふつう</dt><dd>10点。赤・白・黄色</dd><dt>かくれ上手</dt><dd>20点。同じ色の花に止まると、すぐ近くまで見えない</dd><dt>すばやい</dt><dd>30点。青い羽。遠くから気づく</dd></dl>
       <p class="muted">遠くの蝶々は、動いている時だけ灰色の点で見えます。近づくと色、もっと近づくと形が見えます。</p>
     </section>
     <section class="card">
@@ -85,8 +85,8 @@ const COLORS = ["#d8322f", "#fffdf6", "#f2b600"], BLUE = "#2b62d9", JA = ["赤",
 // fly: ふだんの速さ / flee: 逃げる速さ / loud: 速い相手に気づく距離 / close: ゆっくりでも気づく距離
 const KIND = {
   normal: { name: "ふつうの蝶々", pts: 10, fly: 100, flee: 252, loud: 140, close: 55 },
-  swift:  { name: "すばやい蝶々", pts: 20, fly: 135, flee: 310, loud: 190, close: 70 },
-  hide:   { name: "かくれ上手", pts: 30, fly: 105, flee: 280, loud: 160, close: 55 }
+  swift:  { name: "すばやい蝶々", pts: 30, fly: 135, flee: 310, loud: 190, close: 70 },
+  hide:   { name: "かくれ上手", pts: 20, fly: 105, flee: 280, loud: 160, close: 55 }
 };
 let W = 900, H = 600, S = null, last = 0;
 const cv = $("cv"), g = cv.getContext("2d");
