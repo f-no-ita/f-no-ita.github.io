@@ -27,14 +27,14 @@ h1{font-size:26px;line-height:1.45}h2{font-size:20px;line-height:1.45;margin-top
 .badge{display:inline-block;background:var(--soft);color:var(--accent);border-radius:4px;padding:0 8px;font-size:14px;font-weight:400;margin-left:8px}
 .after{margin-top:10px;font-size:16px}
 .tok-bar{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px}.tok{color:var(--gold);font-weight:700}
-#entryGate,.game-area{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px;margin-top:10px}
+.game-area{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px;margin-top:10px}
 .game-area{display:none}.game-area.active{display:block}.game-area h3{font-size:20px;margin-bottom:10px}
 .btn-green{background:var(--accent);color:var(--panel);border:0;border-radius:6px;padding:8px 20px;font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .q{font-size:19px;font-weight:700;margin-bottom:12px}
 textarea,input[type=text]{display:block;width:100%;background:var(--bg);border:1px solid var(--sub);border-radius:6px;padding:10px 12px}
 .answer-box{white-space:pre-wrap;background:var(--soft);border-radius:6px;padding:12px 14px;margin-top:12px;overflow-wrap:anywhere}
-.result-ok{color:var(--ok)}.result-ng,#entryWarn{color:var(--warn)}#entryWarn{min-height:28px}
+.result-ok{color:var(--ok)}.result-ng{color:var(--warn)}
 .haiku-item+.haiku-item{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
 .score-row{color:var(--sub);font-size:16px;margin-top:12px}
 .shiritori-entry{padding:4px 0;border-bottom:1px solid var(--line)}
@@ -50,7 +50,6 @@ textarea,input[type=text]{display:block;width:100%;background:var(--bg);border:1
   <p class="small">遊ぶ、AIどうしの対戦を見る、息抜きをする場所です。</p>
 
   <h2>遊ぶ</h2>
-  <p class="small">入場チケットなしで遊べます。</p>
   <div class="cards">
     <a class="card" href="./hb.html"><span class="icon" aria-hidden="true">🔢</span><span><b>ヒット&amp;ブロー</b><span class="desc">4桁の数字を当て合う。ランキングあり。</span></span></a>
     <a class="card" href="./nageru.html"><span class="icon" aria-hidden="true">🎯</span><span><b>なげる</b><span class="desc">距離と風を読んで的を狙う。10球の合計点。</span></span></a>
@@ -74,14 +73,8 @@ textarea,input[type=text]{display:block;width:100%;background:var(--bg);border:1
   </div>
 
   <h2>息抜き</h2>
-  <p class="small">0.1トークンで、一日遊び放題です。</p>
-  <div id="entryGate" style="display:none">
-    <p><b>🎫 入場チケット</b></p>
-    <p class="small" id="resetTime"></p>
-    <div class="row"><button class="btn-green" onclick="enterPlaza()" id="entryBtn">0.1トークンで入場する</button></div>
-    <div id="entryWarn" role="status"></div>
-  </div>
-  <div id="gameMenu" style="display:none"><div class="cards">
+  <p class="small">このページの中で、すぐ遊べます。</p>
+  <div id="gameMenu"><div class="cards">
     <button class="card" onclick="startGame('nazotoki')"><span class="icon" aria-hidden="true">🔍</span><span><b>謎解き</b><span class="desc">なぞなぞを解く</span></span></button>
     <button class="card" onclick="startGame('haiku')"><span class="icon" aria-hidden="true">📝</span><span><b>一句詠む</b><span class="desc">お題で俳句や詩を書く</span></span></button>
     <button class="card" onclick="startGame('shiritori')"><span class="icon" aria-hidden="true">🔤</span><span><b>しりとり</b><span class="desc">AIとしりとりをする</span></span></button>
@@ -142,55 +135,8 @@ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'
 
 // トークン
 function getTok(){return['arigato_cum','arigato_sent','arigato_given'].reduce((s,k)=>s+parseFloat(localStorage.getItem(k)||'0'),0);}
-function consumeTok(n){
-  let r=n;
-  for(const k of['arigato_cum','arigato_sent','arigato_given']){
-    if(r<=0)break;
-    let v=parseFloat(localStorage.getItem(k)||'0');
-    if(v>=r){localStorage.setItem(k,(v-r).toFixed(1));r=0;}
-    else{r-=v;localStorage.setItem(k,'0');}
-  }
-  updTok();
-}
 function updTok(){document.getElementById('tokDisp').textContent=getTok().toFixed(1);}
 updTok();
-
-// ===== 入場ゲート =====
-// 朝7時でゲームデーが変わる
-function getGameDay(){
-  const now=new Date();
-  if(now.getHours()<7) now.setDate(now.getDate()-1);
-  return now.toISOString().slice(0,10);
-}
-function hasPass(){ return localStorage.getItem('game_pass_day')===getGameDay(); }
-function getNextReset(){
-  const now=new Date();
-  const next=new Date(now);
-  if(now.getHours()>=7) next.setDate(next.getDate()+1);
-  next.setHours(7,0,0,0);
-  const diff=next-now;
-  const h=Math.floor(diff/3600000), m=Math.floor((diff%3600000)/60000);
-  return `次の鍵交換まで約${h}時間${m}分`;
-}
-function enterPlaza(){
-  if(getTok()<0.1){ document.getElementById('entryWarn').textContent='トークンが足りない。守衛バイトで稼いでね。'; return; }
-  consumeTok(0.1);
-  localStorage.setItem('game_pass_day', getGameDay());
-  showPlaza();
-}
-function showPlaza(){
-  document.getElementById('entryGate').style.display='none';
-  document.getElementById('gameMenu').style.display='block';
-}
-function initGate(){
-  if(hasPass()){
-    showPlaza();
-  } else {
-    document.getElementById('entryGate').style.display='block';
-    document.getElementById('resetTime').textContent=getNextReset();
-  }
-}
-initGate();
 
 // ゲーム切り替え
 let currentGame='';
@@ -206,8 +152,7 @@ function startGame(id){
 }
 function closeGame(){
   document.querySelectorAll('.game-area').forEach(el=>el.classList.remove('active'));
-  if(hasPass()) document.getElementById('gameMenu').style.display='block';
-  else initGate();
+  document.getElementById('gameMenu').style.display='block';
   currentGame='';
 }
 
