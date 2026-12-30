@@ -757,7 +757,7 @@ function orders(){
   });
 }
 function lab(){
-  $("play").textContent = playing ? "止める" : (F.length && T >= (F.length - 1) * DT ? "はじめから見る" : "続きを見る"); $("spd").textContent = "速さ " + speed + "倍";
+  $("play").textContent = playing ? "止める" : (F.length && T >= (F.length - 1) * DT - 1e-6 ? "はじめから見る" : "続きを見る"); $("spd").textContent = "速さ " + speed + "倍";
   document.querySelectorAll("#cams button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.c === cam); });
 }
 function place(x, y, z){ var v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement; return v.z > 1 ? null : [(v.x + 1) / 2 * r.clientWidth, (1 - v.y) / 2 * r.clientHeight]; }
@@ -769,7 +769,7 @@ function hill(x, z){ return Math.max(0, 1 - distToMountain(x, z) / MOUNTAIN.r) *
 function mix(a, b, k){ return a + (b - a) * k; }
 function draw(){
   if (!F.length) return;
-  var i = Math.min(F.length - 1, Math.floor(T / DT)), a = F[i], b = F[Math.min(F.length - 1, i + 1)], k = Math.min(1, T / DT - i), end = i >= F.length - 1;
+  var i = Math.min(F.length - 1, Math.floor(T / DT + 1e-6)), a = F[i], b = F[Math.min(F.length - 1, i + 1)], k = Math.max(0, Math.min(1, T / DT - i)), end = i >= F.length - 1;
   a.c.forEach(function(c, s){
     var d = b.c[s], g = carts[s], x = mix(c[0], d[0], k), z = mix(c[1], d[1], k); g.position.set(x, hill(x, z), z);
     var h = -Math.atan2(c[3], c[2]), df = h - g.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; g.rotation.y += df * 0.18;
@@ -793,6 +793,7 @@ function draw(){
     var g = carts[s].position, p = place(g.x, g.y + 4.6, g.z), e = $(n), w = $("view").clientWidth; e.hidden = !p; if (!p) return;
     e.style.left = Math.max(50, Math.min(w - 50, p[0])) + "px"; e.style.top = Math.max(60, p[1]) + "px";
     var r = M.rounds[rn], t = r && r.say && a.t - rn * ROUND_SEC < 14 ? r.say[s] : "", q = e.firstChild; q.hidden = !t; if (q.textContent !== t) q.textContent = t || "";
+    e.style.top = Math.max(76 + e.offsetHeight, p[1]) + "px"; // 上の点の枠に隠れない
   });
   // 2台が近い時は、名札を左右に分ける
   var A = $("ta"), B = $("tb"), ax = parseFloat(A.style.left), bx = parseFloat(B.style.left), w2 = (A.offsetWidth + B.offsetWidth) / 2 + 6;
@@ -816,7 +817,7 @@ function tick(ts){
   if (M && M.map){ draw(); renderer.render(scene, camera); }
 }
 function jump(t){ T = t; shown = 0; while (shown < EV.length && EV[shown].t <= T) shown++; }
-$("play").addEventListener("click", function(){ if (!F.length) return; if (!playing && T >= (F.length - 1) * DT) jump(0); playing = !playing; lab(); });
+$("play").addEventListener("click", function(){ if (!F.length) return; if (!playing && T >= (F.length - 1) * DT - 1e-6) jump(0); playing = !playing; lab(); });
 $("seek").addEventListener("input", function(){ jump(+this.value); playing = false; lab(); });
 $("spd").addEventListener("click", function(){ speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; lab(); });
 $("cams").addEventListener("click", function(e){ if (e.target.dataset.c){ cam = e.target.dataset.c; lab(); } });
