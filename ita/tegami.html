@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<link rel="icon" href="data:," />
+<title>手紙配達と嘘つき村 - Fの板</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
+<style>
+:root{
+  --bg:#f3f4f8; --bg2:#f3f4f8; --panel:#ffffff; --panel2:#f6f7fb;
+  --ink:#1f2333; --sub:#5a6076; --line:#d9dce6; --accent:#3d3f9f;
+  --red:#d64541; --red-d:#b23330; --teal:#177e6e; --teal-d:#0f6356;
+  --amber:#e9a13b; --sky1:#a8d8ea; --sky2:#dff3f7; --grass:#8fce8a; --grass2:#6db877;
+  --paper:#fff8ea; --card:#ffffff; --shadow:0 10px 28px rgba(33,70,84,.16);
+  --ok:#177e6e; --ng:#d64541;
+}
+:root[data-tone=dark]{
+    color-scheme:dark; --accent:#b3b6ff;
+    --bg:#16181f; --bg2:#16181f; --panel:#20232d; --panel2:#282c38;
+    --ink:#eceef5; --sub:#aeb4c6; --line:#3a3f4e;
+    --red:#e0655f; --red-d:#c94f4a; --teal:#2ba892; --teal-d:#1f8a76;
+    --amber:#f0b45a; --sky1:#1d3a52; --sky2:#2a4a63; --grass:#2e5d43; --grass2:#244c36;
+    --paper:#2a2f26; --card:#1e3447; --shadow:0 10px 28px rgba(0,0,0,.45);
+    --ok:#3ec9ab; --ng:#ff8a80;
+  }
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;
+  background:linear-gradient(180deg,var(--bg),var(--bg2));
+  color:var(--ink); min-height:100dvh;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+button{font-family:inherit;cursor:pointer;min-height:36px}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.app{max-width:1180px;margin:0 auto;padding:10px 12px 0}
+
+/* ---------- HUD ---------- */
+.hud{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:var(--panel);border:1.5px solid var(--line);border-radius:16px;
+  padding:8px 12px;box-shadow:var(--shadow);position:relative;z-index:5;
+}
+.hud .brand{font-family:inherit;font-weight:900;font-size:17px;display:flex;align-items:center;gap:7px;margin-right:2px}
+.hud .brand svg{flex:none}
+.stat{background:var(--panel2);border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px;display:flex;gap:6px;align-items:center}
+.stat b{font-size:17px}
+.stat .lbl{color:var(--sub);font-size:12px;font-weight:700}
+.progress{display:flex;gap:3px;align-items:center;padding:4px 6px}
+.progress .env{width:17px;height:13px;border-radius:2.5px;border:1.8px solid var(--sub);position:relative;opacity:.45;background:var(--paper)}
+.progress .env.done{background:var(--teal);border-color:var(--teal);opacity:1}
+.progress .env.now{border-color:var(--red);opacity:1;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:translateY(-2.5px)}}
+.hud .spacer{flex:1}
+.iconbtn{background:var(--panel2);border:1.5px solid var(--line);border-radius:999px;color:var(--ink);font-weight:700;font-size:13px;padding:5px 13px}
+.iconbtn:hover{border-color:var(--teal)}
+#scoreFloat{position:absolute;right:118px;top:-4px;font-weight:900;font-size:18px;opacity:0;pointer-events:none}
+#scoreFloat.show{animation:floatUp 1.15s ease-out forwards}
+@keyframes floatUp{0%{opacity:0;transform:translateY(8px)}20%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+
+/* ---------- Layout ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
+@media (max-width:820px){
+  .layout{display:flex;flex-direction:column}
+  .layout .side{display:contents}
+  .layout .letterCard{order:1}
+  .layout .mapPanel{order:2}
+  .layout #messageBar{order:3}
+  .layout .cluePanel{order:4}
+  .layout .tips{order:5}
+}
+
+/* ---------- Map ---------- */
+.mapPanel{
+  border-radius:20px;overflow:hidden;border:1.5px solid var(--line);box-shadow:var(--shadow);
+  background:linear-gradient(180deg,var(--sky1) 0,var(--sky2) 17%,var(--grass) 17.2%,var(--grass2) 100%);
+  padding:12px 12px 16px;position:relative;
+}
+.mapHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.mapHead h2{font-family:inherit;font-size:18px;margin:0;display:flex;gap:8px;align-items:center}
+.north{background:rgba(255,255,255,.75);color:#21333d;border-radius:999px;padding:3px 12px;font-weight:900;font-size:13px}
+:root[data-tone=dark] .north{background:rgba(10,25,35,.55);color:#eef5f7}
+.mapHint{font-size:12.5px;font-weight:700;background:rgba(255,255,255,.7);color:#33505e;border-radius:999px;padding:3px 12px}
+:root[data-tone=dark] .mapHint{background:rgba(10,25,35,.5);color:#cfe2ea}
+.houses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;position:relative}
+.pathRow{grid-column:1/-1;height:16px;position:relative}
+.pathRow::before{content:"";position:absolute;left:2%;right:2%;top:50%;border-top:4px dashed rgba(255,251,235,.85);transform:translateY(-50%)}
+.pathRow span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#f3e2b8;color:#6b5320;font-size:11px;font-weight:900;border-radius:999px;padding:1px 10px;border:1.5px solid #dfc78d}
+.house{
+  background:var(--card);border:2.5px solid transparent;border-radius:16px;padding:8px 8px 9px;
+  box-shadow:0 6px 16px rgba(33,70,84,.18);position:relative;text-align:center;cursor:pointer;
+  transition:border-color .15s,transform .15s,opacity .2s;min-height:36px;
+}
+.house:hover{transform:translateY(-2px)}
+.house.selected{border-color:var(--red);box-shadow:0 0 0 3px rgba(214,69,65,.25),0 8px 18px rgba(33,70,84,.22)}
+.house.isSender{cursor:default}
+.house.wrongHouse{opacity:.55;cursor:default}
+.house.wrongHouse .houseSvg{filter:grayscale(.7)}
+.house.delivered{animation:bounce .7s ease}
+@keyframes bounce{30%{transform:translateY(-9px) scale(1.03)}60%{transform:translateY(2px)}}
+.house.shake{animation:shake .45s ease}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.houseSvg{width:100%;max-width:150px;height:auto;display:block;margin:0 auto}
+.numBadge{position:absolute;top:7px;left:7px;background:var(--ink);color:var(--panel);font-weight:900;font-size:12px;border-radius:999px;padding:2px 9px;z-index:2}
+.markBtn{position:absolute;top:5px;right:5px;width:36px;height:36px;border-radius:50%;border:1.8px solid var(--line);background:var(--panel2);color:var(--sub);font-weight:900;font-size:14px;z-index:2;display:flex;align-items:center;justify-content:center;padding:0}
+.markBtn.cand{border-color:var(--teal);color:var(--teal);background:rgba(23,126,110,.12)}
+.markBtn.out{border-color:var(--ng);color:var(--ng);background:rgba(214,69,65,.1)}
+.who{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:2px}
+.who .avatar{width:36px;height:36px;flex:none}
+.who .nm{text-align:left;line-height:1.15}
+.who .nm b{font-size:16px;font-family:inherit}
+.who .nm small{display:block;color:var(--sub);font-weight:700;font-size:11.5px}
+.tags{font-size:11px;color:var(--sub);font-weight:700;margin-top:5px;line-height:1.5}
+.tags span{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:0 7px;margin:0 1.5px;white-space:nowrap;display:inline-block}
+.record{font-size:12.5px;font-weight:900;margin-top:5px;display:flex;justify-content:center;gap:10px}
+.record .okc{color:var(--ok)} .record .ngc{color:var(--ng)}
+.record .none{color:var(--sub);font-weight:700;font-size:11.5px}
+.matchBadge{display:inline-block;margin-top:5px;background:rgba(233,161,59,.18);border:1.5px solid var(--amber);color:var(--ink);border-radius:999px;font-size:11.5px;font-weight:900;padding:1px 10px}
+.cardBtn{margin-top:7px;width:100%}
+.askBtn{background:var(--teal);color:#fff;border:none;border-radius:11px;font-weight:900;font-size:13.5px;padding:7px 6px;width:100%}
+.askBtn:hover:not(:disabled){background:var(--teal-d)}
+.askBtn:disabled{background:var(--line);color:var(--sub);cursor:default}
+.statusBadge{margin-top:7px;border-radius:11px;font-weight:900;font-size:13px;padding:8px 6px;min-height:36px;display:flex;align-items:center;justify-content:center}
+.statusBadge.sender{background:rgba(214,69,65,.13);color:var(--red-d);border:1.8px dashed var(--red)}
+:root[data-tone=dark] .statusBadge.sender{color:#ff9d97}
+.statusBadge.out{background:var(--panel2);color:var(--sub);border:1.8px solid var(--line)}
+.statusBadge.asked{background:rgba(23,126,110,.13);color:var(--teal-d);border:1.8px solid var(--teal)}
+:root[data-tone=dark] .statusBadge.asked{color:#5fd8bd}
+.destBadge{position:absolute;bottom:64px;left:50%;transform:translateX(-50%) rotate(-4deg);background:var(--red);color:#fff;font-weight:900;font-size:12px;border-radius:6px;padding:2px 10px;z-index:3;box-shadow:0 4px 10px rgba(0,0,0,.25);white-space:nowrap}
+.wrongBadge{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) rotate(-8deg);background:var(--panel);color:var(--ng);border:2.5px solid var(--ng);font-weight:900;font-size:14px;border-radius:8px;padding:3px 12px;z-index:3;white-space:nowrap}
+
+/* ---------- Side panel ---------- */
+.side{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:14px}
+.letterCard{background:var(--paper);border:2px solid #e8d9b0;position:relative;overflow:hidden}
+:root[data-tone=dark] .letterCard{border-color:#4a4632}
+.letterCard::before{content:"";position:absolute;inset:0 0 auto 0;height:7px;background:repeating-linear-gradient(45deg,var(--red) 0 14px,#fff 14px 28px,var(--teal) 28px 42px,#fff 42px 56px);opacity:.85}
+.letterMeta{display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px;font-weight:900;font-size:13px;color:var(--sub)}
+.speaker{display:flex;gap:11px;align-items:flex-start}
+.speaker .avatar{width:58px;height:58px;flex:none}
+.bubble{background:var(--panel);border:1.8px solid var(--line);border-radius:4px 16px 16px 16px;padding:10px 13px;flex:1;min-width:0}
+.bubble .whoName{font-weight:900;font-size:13px;color:var(--teal-d);margin-bottom:2px}
+:root[data-tone=dark] .bubble .whoName{color:#5fd8bd}
+.bubble p{margin:0;font-size:16.5px;font-weight:700;line-height:1.55}
+.bubble p b{color:var(--red-d)}
+:root[data-tone=dark] .bubble p b{color:#ff9d97}
+.panel h3{font-family:inherit;margin:0 0 9px;font-size:16px;display:flex;align-items:center;gap:7px}
+.clueList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.clueList li{display:flex;gap:9px;align-items:flex-start;background:var(--panel2);border:1.5px solid var(--line);border-radius:13px;padding:8px 11px}
+.clueList .avatar{width:34px;height:34px;flex:none}
+.clueList .ct{font-size:14.5px;font-weight:700;line-height:1.45}
+.clueList .ct small{display:block;color:var(--sub);font-size:11.5px;font-weight:700}
+.clueList .ct b{color:var(--red-d)}
+:root[data-tone=dark] .clueList .ct b{color:#ff9d97}
+.emptyNote{color:var(--sub);font-weight:700;font-size:13.5px;margin:0;line-height:1.6}
+.tips{font-size:13px;line-height:1.75;color:var(--sub);font-weight:700}
+.tips b{color:var(--ink)}
+#messageBar{display:none;border-radius:14px;padding:11px 14px;font-weight:900;font-size:15px;line-height:1.5}
+#messageBar.bad{display:block;background:rgba(214,69,65,.12);border:1.8px solid var(--red);color:var(--red-d)}
+:root[data-tone=dark] #messageBar.bad{color:#ffb3ad}
+#messageBar.info{display:block;background:rgba(233,161,59,.16);border:1.8px solid var(--amber);color:var(--ink)}
+
+/* ---------- Action bar ---------- */
+.actionBar{
+  position:sticky;bottom:0;z-index:6;margin-top:12px;
+  background:var(--panel);border:1.5px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;
+  box-shadow:0 -8px 24px rgba(33,70,84,.16);
+  padding:11px 14px calc(11px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.actionBar .selInfo{flex:1;min-width:170px;font-weight:900;font-size:15px;line-height:1.45}
+.actionBar .selInfo small{display:block;color:var(--sub);font-size:12.5px;font-weight:700}
+.deliverBtn{background:var(--red);color:#fff;border:none;border-radius:14px;font-family:inherit;font-weight:900;font-size:18px;padding:13px 30px;box-shadow:0 6px 0 var(--red-d);display:flex;align-items:center;gap:9px}
+.deliverBtn:hover:not(:disabled){filter:brightness(1.06)}
+.deliverBtn:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 var(--red-d)}
+.deliverBtn:disabled{background:var(--line);color:var(--sub);box-shadow:none;cursor:default}
+
+/* ---------- Overlays ---------- */
+.overlay{position:fixed;inset:0;background:rgba(18,38,48,.55);backdrop-filter:blur(3px);z-index:50;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:16px 12px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.overlay.open{display:flex}
+.sheet{background:var(--panel);border-radius:22px;box-shadow:var(--shadow);max-width:640px;width:100%;padding:22px 22px 24px;margin:auto;position:relative;overflow:hidden}
+.sheet.wide{max-width:760px}
+.sheet h1{font-family:inherit;font-size:clamp(27px,6vw,40px);margin:4px 0 6px;line-height:1.25;text-align:center}
+.sheet h2{font-family:inherit;font-size:clamp(22px,5vw,30px);margin:2px 0 8px;line-height:1.35;text-align:center}
+.lead{text-align:center;color:var(--sub);font-weight:700;line-height:1.75;margin:0 auto 16px;max-width:520px;font-size:15px}
+.titleScene{display:flex;justify-content:center;gap:2px;margin:2px 0 4px}
+.titleScene svg{width:31%;max-width:150px;height:auto}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.step{background:var(--panel2);border:1.5px solid var(--line);border-radius:15px;padding:11px 12px;font-size:13px;font-weight:700;line-height:1.65;color:var(--sub)}
+.step b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:3px}
+.step .n{display:inline-flex;width:23px;height:23px;border-radius:50%;background:var(--teal);color:#fff;align-items:center;justify-content:center;font-size:13px;margin-right:6px;vertical-align:-5px}
+.roleBox{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 0 16px}
+.role{border-radius:15px;padding:11px 13px;font-size:13.5px;font-weight:700;line-height:1.65}
+.role b{display:block;font-size:15.5px;margin-bottom:2px}
+.role.liar{background:rgba(214,69,65,.1);border:1.8px solid var(--red)}
+.role.forget{background:rgba(233,161,59,.14);border:1.8px solid var(--amber)}
+.diffRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:6px 0 8px}
+.diffBtn{background:var(--panel2);border:2.2px solid var(--line);border-radius:16px;padding:12px 8px;color:var(--ink);text-align:center}
+.diffBtn b{font-family:inherit;font-size:17px;display:block}
+.diffBtn small{color:var(--sub);font-weight:700;font-size:12px;line-height:1.55;display:block;margin-top:3px}
+.diffBtn.sel{border-color:var(--teal);background:rgba(23,126,110,.1);box-shadow:0 0 0 3px rgba(23,126,110,.18)}
+.bigBtn{display:block;width:100%;background:var(--red);color:#fff;border:none;border-radius:15px;font-family:inherit;font-weight:900;font-size:19px;padding:15px;box-shadow:0 6px 0 var(--red-d);margin-top:12px}
+.bigBtn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--red-d)}
+.bigBtn:disabled{background:var(--line);color:var(--sub);box-shadow:none;cursor:default}
+.subBtn{display:block;width:100%;background:var(--panel2);color:var(--ink);border:1.8px solid var(--line);border-radius:15px;font-weight:900;font-size:15.5px;padding:12px;margin-top:9px}
+.closeX{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:1.8px solid var(--line);background:var(--panel2);color:var(--ink);font-weight:900;font-size:16px;padding:0}
+.verdictList{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.verdictList li{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1.5px solid var(--line);border-radius:13px;padding:8px 12px;font-weight:700;font-size:14.5px;line-height:1.45}
+.verdictList .avatar{width:36px;height:36px;flex:none}
+.verdictList .mark{margin-left:auto;font-size:21px;font-weight:900;flex:none}
+.verdictList .mark.ok{color:var(--ok)} .verdictList .mark.ng{color:var(--ng)}
+.revealWho{display:flex;align-items:center;justify-content:center;gap:12px;background:var(--paper);border:2px solid #e8d9b0;border-radius:16px;padding:12px;margin:12px 0}
+:root[data-tone=dark] .revealWho{border-color:#4a4632}
+.revealWho .avatar{width:56px;height:56px}
+.revealWho .rt{font-weight:900;font-size:16px;line-height:1.5}
+.revealWho .rt small{display:block;color:var(--sub);font-size:13px}
+.accuseGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.accuseCard{background:var(--panel2);border:2.5px solid var(--line);border-radius:16px;padding:11px 7px;color:var(--ink);text-align:center}
+.accuseCard .avatar{width:52px;height:52px}
+.accuseCard b{display:block;font-family:inherit;font-size:16px;margin-top:3px}
+.accuseCard small{color:var(--sub);font-weight:700;font-size:12px;display:block;line-height:1.6}
+.accuseCard.selLiar{border-color:var(--red);background:rgba(214,69,65,.1);box-shadow:0 0 0 3px rgba(214,69,65,.2)}
+.accuseCard.selForget{border-color:var(--amber);background:rgba(233,161,59,.14);box-shadow:0 0 0 3px rgba(233,161,59,.25)}
+.accuseCard:disabled{opacity:.45;cursor:default}
+.phaseLbl{text-align:center;font-weight:900;color:var(--teal-d);font-size:14px;letter-spacing:.06em}
+:root[data-tone=dark] .phaseLbl{color:#5fd8bd}
+.scoreTable{width:100%;border-collapse:collapse;margin:14px 0;font-weight:700;font-size:15px}
+.scoreTable td{padding:9px 6px;border-bottom:1.5px dashed var(--line)}
+.scoreTable td:last-child{text-align:right;font-weight:900;white-space:nowrap}
+.scoreTable tr.total td{border-bottom:none;border-top:2.5px solid var(--ink);font-size:19px;padding-top:12px}
+.rankBadge{text-align:center;margin:8px 0 2px}
+.rankBadge .rank{display:inline-block;font-family:inherit;font-weight:900;font-size:21px;background:var(--amber);color:#4a3205;border-radius:999px;padding:7px 24px;box-shadow:0 5px 14px rgba(233,161,59,.4)}
+.roleReveal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin:12px 0}
+.roleReveal .rr{border-radius:15px;padding:12px;text-align:center;font-weight:700;font-size:13.5px;line-height:1.6}
+.roleReveal .rr .avatar{width:50px;height:50px}
+.roleReveal .rr b{display:block;font-size:16px}
+.rr.liar{background:rgba(214,69,65,.1);border:1.8px solid var(--red)}
+.rr.forget{background:rgba(233,161,59,.14);border:1.8px solid var(--amber)}
+.rr.hit{box-shadow:0 0 0 3px rgba(23,126,110,.3)}
+.stars{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.stars i{position:absolute;top:-14px;width:9px;height:9px;background:var(--amber);clip-path:polygon(50% 0,63% 37%,100% 37%,70% 60%,82% 100%,50% 74%,18% 100%,30% 60%,0 37%,37% 37%);animation:fall 1.5s ease-in forwards}
+@keyframes fall{to{transform:translateY(340px) rotate(260deg);opacity:0}}
+.rulesBody{font-size:14.5px;font-weight:700;line-height:1.85;color:var(--sub)}
+.rulesBody b{color:var(--ink)}
+.rulesBody ul{margin:6px 0 12px;padding-left:1.3em}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (max-width:560px){
+  .app{padding:8px 8px 0}
+  .hud{gap:6px;padding:7px 9px}
+  .hud .brand{font-size:15px}
+  .stat{padding:3px 9px;font-size:13px}
+  .stat b{font-size:15px}
+  .iconbtn{padding:5px 10px;font-size:12.5px}
+  .progress{display:none}
+  .actionBar{flex-wrap:nowrap;gap:9px;padding-left:11px;padding-right:11px}
+  .actionBar .selInfo{min-width:0;font-size:13.5px}
+  .actionBar .selInfo small{font-size:11.5px}
+  .houses{gap:6px}
+  .mapPanel{padding:10px 7px 13px}
+  .house{padding:6px 4px 8px;border-radius:13px}
+  .who{gap:4px}.who .avatar{width:29px;height:29px}
+  .who .nm b{font-size:13.5px}.who .nm small{font-size:10.5px}
+  .tags{font-size:10px}.tags span{padding:0 5px}
+  .record{font-size:11.5px;gap:7px}
+  .askBtn{font-size:12px;padding:7px 2px}
+  .statusBadge{font-size:11.5px;padding:7px 2px}
+  .numBadge{font-size:11px;padding:1px 7px;top:5px;left:5px}
+  .markBtn{width:36px;height:36px;top:3px;right:3px}
+  .destBadge{bottom:58px;font-size:11px}
+  .bubble p{font-size:15.5px}
+  .steps{grid-template-columns:1fr}
+  .roleBox{grid-template-columns:1fr}
+  .accuseGrid{gap:7px}
+  .deliverBtn{font-size:15.5px;padding:13px 16px;white-space:nowrap;flex:none}
+  .sheet{padding:18px 15px 20px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+.top{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px}
+.top a{color:var(--accent);font-weight:700;text-decoration:none}
+.top button{background:none;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font-size:15px}
+.best{color:var(--sub);font-size:14px;font-weight:700;text-align:center;margin:0 0 8px}
+.knownTag{display:inline-block;margin-top:5px;border-radius:999px;font-size:11.5px;font-weight:900;padding:1px 10px;border:1.5px solid var(--line);color:var(--sub)}
+.knownTag.liar{border-color:var(--red);color:var(--ng)}.knownTag.forget{border-color:var(--amber);color:var(--ink)}
+.roleTabs{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}
+.nameMsg{border-radius:14px;padding:10px 14px;font-weight:900;text-align:center;margin:10px 0;border:1.8px solid var(--line)}
+.nameMsg.ok{border-color:var(--ok);color:var(--ok)}.nameMsg.ng{border-color:var(--ng);color:var(--ng)}
+.titleHow{margin-top:20px}
+@media(max-width:560px){.diffBtn{padding:10px 4px}.diffBtn b{font-size:15px;white-space:nowrap}}
+@media(max-width:820px){.layout{align-items:stretch}.top{padding:8px 14px}}
+</style>
+</head>
+<body>
+<header class="top"><a href="./game.html">← ゲーム広場に戻る</a><button type="button" id="toneBtn">暗くする</button></header>
+<div class="app">
+  <header class="hud">
+    <div class="brand">
+      <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="2" width="24" height="16" rx="2.5" fill="#fff8ea" stroke="#d64541" stroke-width="2"/><path d="M2 4 L13 12 L24 4" fill="none" stroke="#d64541" stroke-width="2"/></svg>
+      手紙配達と嘘つき村
+    </div>
+    <div class="stat"><span class="lbl">得点</span><b id="scoreVal">0</b></div>
+    <div class="stat"><span class="lbl">手紙</span><b id="letterVal">-</b></div>
+    <div class="progress" id="progressDots" aria-hidden="true"></div>
+    <div class="stat"><span class="lbl">聞き込み残り</span><b id="askVal">-</b></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="soundBtn" type="button" aria-pressed="true">音 ON</button>
+    <button class="iconbtn" id="helpBtn" type="button">遊び方</button>
+    <div id="scoreFloat" aria-hidden="true"></div>
+  </header>
+
+  <main class="layout">
+    <section class="mapPanel" aria-label="村の地図">
+      <div class="mapHead">
+        <h2>村の地図</h2>
+        <span class="north">↑ 北</span>
+        <span class="mapHint">家タップで選択／印でメモ</span>
+      </div>
+      <div class="houses" id="houses"></div>
+    </section>
+
+    <aside class="side">
+      <section class="panel letterCard" aria-label="今の手紙">
+        <div class="letterMeta"><span id="letterMetaL">手紙</span><span id="letterMetaR"></span></div>
+        <div class="speaker">
+          <div id="speakerAvatar"></div>
+          <div class="bubble">
+            <div class="whoName" id="speakerName">郵便屋さん</div>
+            <p id="speakerText">村の人から手紙を預かって、宛先の家へ届けよう。</p>
+          </div>
+        </div>
+      </section>
+      <div id="messageBar" role="status"></div>
+      <section class="panel cluePanel" aria-label="手がかりメモ">
+        <h3>
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 L21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          手がかりメモ
+        </h3>
+        <ul class="clueList" id="clueList"></ul>
+        <p class="emptyNote" id="clueEmpty">手紙を受け取ると、依頼人の手がかりがここに残るよ。</p>
+      </section>
+      <section class="panel tips" aria-label="推理のコツ">
+        <b>推理のコツ</b><br>
+        家のカードの <b>○</b> は手がかりが当たっていた回数、<b>×</b> は外れていた回数。
+        ○が一度でも付いた人は、嘘つきではない。いつも×の人があやしい。
+        聞き込みは1人 <b id="tipAskCost">15点</b>。嘘つきが分かったら、言うことの逆を読めば手がかりになるよ。
+      </section>
+    </aside>
+  </main>
+
+  <footer class="actionBar">
+    <div class="selInfo" id="selInfo">届け先の家を選んでね<small>手がかりを集めてからでも、勘で届けてもOK</small></div>
+    <button class="deliverBtn" id="deliverBtn" type="button" disabled>
+      <svg width="22" height="17" viewBox="0 0 26 20" aria-hidden="true"><rect x="1" y="2" width="24" height="16" rx="2.5" fill="#fff8ea"/><path d="M2 4 L13 12 L24 4" fill="none" stroke="#d64541" stroke-width="2"/></svg>
+      この家に届ける
+    </button>
+  </footer>
+</div>
+
+<!-- Title -->
+<div class="overlay open" id="titleOverlay" role="dialog" aria-modal="true" aria-labelledby="titleH">
+  <div class="sheet wide">
+    <div class="titleScene" id="titleScene" aria-hidden="true"></div>
+    <h1 id="titleH">手紙配達と<br>嘘つき村</h1>
+    <p class="lead">あなたは村の郵便屋さん。でも宛名は読めない。<br>
+    村の人の手がかりを聞き分けて、手紙を正しい家へ届けよう。<br>
+    嘘つきに気づいたら、早めに名指ししよう。</p>
+    <div class="diffRow" id="diffRow" role="group" aria-label="難易度"></div>
+    <p class="best" id="bestLine"></p>
+    <button class="bigBtn" id="startBtn" type="button">配達をはじめる</button>
+    <div class="steps titleHow">
+      <div class="step"><span class="n">1</span><b>手がかりを聞く</b>依頼人が宛先の断片を教えてくれる。他の村の人にも聞けるけど、1人ごとに得点が減る。</div>
+      <div class="step"><span class="n">2</span><b>家を選んで届ける</b>「北側」「三角屋根」などを組み合わせて宛先を絞り、家をタップして配達。正解で100点。</div>
+      <div class="step"><span class="n">3</span><b>嘘つきを名指しする</b>配達のたび、手がかりの○×が記録される。早く当てるほど高得点。外すと100点引かれる。</div>
+    </div>
+    <div class="roleBox">
+      <div class="role liar"><b>嘘つき</b>手がかりを必ず嘘で言う。○が一度でも付いたら、その人は嘘つきではない。</div>
+      <div class="role forget"><b>うっかりさん</b>悪気はないけど、半分くらい間違える。○も×も付くのが特徴。（かんたんには居ない）</div>
+    </div>
+  </div>
+</div>
+
+<!-- Help -->
+<div class="overlay" id="helpOverlay" role="dialog" aria-modal="true" aria-labelledby="helpH">
+  <div class="sheet">
+    <button class="closeX" id="helpClose" type="button" aria-label="閉じる">×</button>
+    <h2 id="helpH">遊び方</h2>
+    <div class="rulesBody">
+      <ul>
+        <li>依頼人が手紙と、宛先についての<b>手がかりを1つ</b>くれる。依頼人自身が宛先ではない。</li>
+        <li>他の村の人には<b>1通につき3人まで</b>（むずかしいは2人まで）聞き込みできる（1人ごとに得点マイナス）。人ごとに知っている手がかりの種類が違う。</li>
+        <li>手がかりは「北・南」「列」「屋根の形」「番地の奇偶」の4種類。家のカードに全部書いてある。</li>
+        <li>家をタップして選び、「この家に届ける」。正解<b>+100点</b>、誤配<b>-40点</b>。1通につき3回まで届け直せる。</li>
+        <li>配達が終わると手がかりの○×が家のカードに記録される。<b>嘘つきは必ず×</b>、うっかりさんは○も×も付く、正直者は必ず○。</li>
+        <li>右上の印ボタンで、候補（◎）／違う（✕）のメモが付けられる。</li>
+        <li>1通終わるごとに<b>名指し</b>ができる。早く当てるほど高得点で、最後まで待つと少ししかもらえない。外すと<b>-100点</b>。</li>
+        <li>名指しできるのは、嘘つき・うっかりさんの人数と同じ回数だけ。外しても1回に数える。</li>
+        <li>住人の家の場所・屋根の形・番地は、遊ぶたびに変わる。</li>
+      </ul>
+      <p>聞き込みを増やすほど配達は確実になるけど、得点は減る。どこで見切って届けるかが勝負だよ。</p>
+    </div>
+    <button class="bigBtn" id="helpOk" type="button">わかった</button>
+  </div>
+</div>
+
+<!-- Phase (letter result / accusation / final) -->
+<div class="overlay" id="phaseOverlay" role="dialog" aria-modal="true">
+  <div class="sheet" id="phaseSheet"></div>
+</div>
+
+<div class="srOnly" aria-live="polite" id="liveRegion"></div>
+
+<script>
+"use strict";
+/* ================= Data ================= */
+var VILLAGERS = [
+  {id:"akari",  name:"あかり", job:"パン屋",     house:"赤い家",   roof:"#d64541", roofName:"赤", num:1, row:"north", col:"west", shape:"tri",  hair:"#7a4a2b", hairStyle:"bun",  skin:"#f6cfa8", shirt:"#d64541"},
+  {id:"sora",   name:"そら",   job:"本屋",       house:"青い家",   roof:"#3e7cb1", roofName:"青", num:3, row:"north", col:"mid",  shape:"trap", hair:"#2e3a55", hairStyle:"short",skin:"#f2c49b", shirt:"#3e7cb1"},
+  {id:"himari", name:"ひまり", job:"花屋",       house:"黄色い家", roof:"#e0a83c", roofName:"黄", num:2, row:"north", col:"east", shape:"dome", hair:"#c98f2e", hairStyle:"twin", skin:"#f8d7b4", shirt:"#e0a83c"},
+  {id:"wakaba", name:"わかば", job:"農家",       house:"緑の家",   roof:"#5a9367", roofName:"緑", num:4, row:"south", col:"west", shape:"dome", hair:"#3d5c3a", hairStyle:"cap",  skin:"#eab98c", shirt:"#5a9367"},
+  {id:"sumire", name:"すみれ", job:"仕立て屋",   house:"紫の家",   roof:"#7d5ba6", roofName:"紫", num:5, row:"south", col:"mid",  shape:"tri",  hair:"#4c3866", hairStyle:"long", skin:"#f6cfa8", shirt:"#7d5ba6"},
+  {id:"yuki",   name:"ゆき",   job:"薬屋",       house:"白い家",   roof:"#b9c6cc", roofName:"白", num:6, row:"south", col:"east", shape:"trap", hair:"#9aa7ad", hairStyle:"bob",  skin:"#fbe3c8", shirt:"#7fa3ad"}
+];
+var BY_ID = {};
+VILLAGERS.forEach(function(v){ BY_ID[v.id]=v; });
+
+var TOPICS = {
+  row:    {short:"北・南", values:["north","south"], label:{north:"北側",south:"南側"}},
+  col:    {short:"列",     values:["west","mid","east"], label:{west:"西の列",mid:"真ん中の列",east:"東の列"}},
+  shape:  {short:"屋根",   values:["tri","trap","dome"], label:{tri:"三角屋根",trap:"台形屋根",dome:"丸い屋根"}},
+  parity: {short:"番地",   values:["odd","even"], label:{odd:"番地が奇数",even:"番地が偶数"}}
+};
+var TOPIC_KEYS = ["row","col","shape","parity"];
+
+var DIFFS = {
+  easy:   {key:"easy",   name:"かんたん", letters:6,  liars:1, forget:0, asks:3, askCost:10, desc:"手紙6通<br>嘘つき1人<br>一致数が見える"},
+  normal: {key:"normal", name:"ふつう",   letters:8,  liars:1, forget:1, asks:3, askCost:15, desc:"手紙8通<br>嘘つき1人＋うっかり1人"},
+  hard:   {key:"hard",   name:"むずかしい",letters:10, liars:2, forget:1, asks:2, askCost:20, desc:"手紙10通<br>嘘つき2人＋うっかり1人<br>聞けるのは2人まで"}
+};
+var NAME_MISS = -100;
+/* 残りの手紙が多いほど高い */
+function nameBonus(role, left, letters){
+  var p = role==="liar" ? 100+300*left/letters : 60+140*left/letters;
+  return Math.round(p/10)*10;
+}
+var CORRECT_PTS = 100, WRONG_PTS = -40;
+var MAX_ATTEMPTS = 3;
+
+var THANKS = {
+  akari:"わあ、ありがとう！焼きたてのパンをどうぞ。",
+  sora:"届けてくれてありがとう。ちょうど読みたかった本の知らせだ。",
+  himari:"ありがとう！お花が一番きれいな日に届いたね。",
+  wakaba:"おお、助かるよ。畑の野菜を持っていきな。",
+  sumire:"まあ、ありがとう。仕立ての注文の手紙だわ。",
+  yuki:"ありがとうございます。お薬の便り、助かります。"
+};
+var WRONG_LINES = [
+  "あら、私宛じゃないみたい…",
+  "ん？これは私の手紙じゃないよ。",
+  "ごめんね、宛先はうちじゃないみたい。",
+  "おや、宛名が違うようだよ。"
+];
+var ASK_LINES = ["うん、{c}","たしか、{c}","私が聞いた話では、{c}","ええとね、{c}"];
+var SENDER_LINES = [
+  "この手紙、届けてくれる？{c}",
+  "お願いがあるの。この手紙、{c}",
+  "郵便屋さん、頼んだよ。{c}",
+  "この手紙を届けてほしいんだ。{c}"
+];
+
+/* ================= Utils ================= */
+function $(id){ return document.getElementById(id); }
+function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function attrOf(v, topic){
+  if(topic==="parity") return v.num%2===1 ? "odd" : "even";
+  return v[topic];
+}
+function clueText(topic, value){
+  return "宛先は<b>" + TOPICS[topic].label[value] + "</b>の家だよ。";
+}
+function cluePlain(topic, value){
+  return "宛先は" + TOPICS[topic].label[value] + "の家";
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+/* ================= SVG art ================= */
+function houseSVG(v){
+  var roof="";
+  if(v.shape==="tri") roof='<polygon points="16,46 60,9 104,46" fill="'+v.roof+'"/>';
+  else if(v.shape==="trap") roof='<polygon points="26,46 40,15 80,15 94,46" fill="'+v.roof+'"/>';
+  else roof='<path d="M20,46 A40,36 0 0 1 100,46 Z" fill="'+v.roof+'"/>';
+  return '<svg class="houseSvg" viewBox="0 0 120 88" aria-hidden="true">'
+    + '<ellipse cx="60" cy="82" rx="46" ry="5" fill="rgba(0,0,0,.12)"/>'
+    + '<rect x="86" y="24" width="9" height="18" fill="#a08b78"/>'
+    + roof
+    + '<rect x="30" y="44" width="60" height="37" rx="3" fill="#fffdf4" stroke="rgba(0,0,0,.14)"/>'
+    + '<rect x="52" y="59" width="16" height="22" rx="7" fill="'+v.roof+'"/>'
+    + '<circle cx="64.5" cy="70" r="1.8" fill="#fff8ea"/>'
+    + '<rect x="36" y="52" width="11" height="11" rx="2" fill="#bfe3f2" stroke="rgba(0,0,0,.15)"/>'
+    + '<rect x="73" y="52" width="11" height="11" rx="2" fill="#bfe3f2" stroke="rgba(0,0,0,.15)"/>'
+    + '<circle cx="24" cy="76" r="3.2" fill="#e77a9b"/><circle cx="97" cy="77" r="3.2" fill="#f2c14e"/><circle cx="90" cy="80" r="2.6" fill="#e77a9b"/>'
+    + '</svg>';
+}
+function avatarSVG(v){
+  var hairBack="", hairFront="";
+  if(v.hairStyle==="long") hairBack='<rect x="14" y="16" width="36" height="40" rx="16" fill="'+v.hair+'"/>';
+  if(v.hairStyle==="twin") hairBack='<circle cx="13" cy="34" r="8" fill="'+v.hair+'"/><circle cx="51" cy="34" r="8" fill="'+v.hair+'"/>';
+  if(v.hairStyle==="bun") hairFront='<circle cx="32" cy="9" r="8" fill="'+v.hair+'"/>';
+  if(v.hairStyle==="cap") hairFront='<path d="M15,26 A17,15 0 0 1 49,26 L55,26 A3,3 0 0 1 55,31 L13,31 A3,3 0 0 1 15,26 Z" fill="#4d7c59"/>';
+  else if(v.hairStyle==="bob") hairFront='<path d="M14,38 A18,18 0 0 1 50,38 L50,30 A18,16 0 0 0 14,30 Z" fill="'+v.hair+'"/><rect x="13" y="28" width="6" height="18" rx="3" fill="'+v.hair+'"/><rect x="45" y="28" width="6" height="18" rx="3" fill="'+v.hair+'"/>';
+  else hairFront='<path d="M15,30 A17,16 0 0 1 49,30 A20,12 0 0 0 15,30 Z" fill="'+v.hair+'"/>';
+  return '<svg class="avatar" viewBox="0 0 64 64" aria-hidden="true">'
+    + '<circle cx="32" cy="32" r="30" fill="#eef6f4"/>'
+    + hairBack
+    + '<path d="M12,64 A21,15 0 0 1 52,64 Z" fill="'+v.shirt+'"/>'
+    + '<circle cx="32" cy="31" r="16" fill="'+v.skin+'"/>'
+    + hairFront
+    + '<circle cx="26" cy="33" r="2" fill="#2b2b2b"/><circle cx="38" cy="33" r="2" fill="#2b2b2b"/>'
+    + '<path d="M27,40 Q32,44 37,40" fill="none" stroke="#2b2b2b" stroke-width="2" stroke-linecap="round"/>'
+    + '<circle cx="21.5" cy="38" r="2.8" fill="rgba(231,122,155,.55)"/><circle cx="42.5" cy="38" r="2.8" fill="rgba(231,122,155,.55)"/>'
+    + '</svg>';
+}
+
+/* ================= Sound ================= */
+var soundOn = true, audioCtx = null;
+function beep(freq, t0, dur, type){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.value=freq;
+    var start=audioCtx.currentTime+t0;
+    g.gain.setValueAtTime(0.0001,start);
+    g.gain.exponentialRampToValueAtTime(0.16,start+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,start+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(start); o.stop(start+dur+0.05);
+  }catch(e){}
+}
+function sndClick(){ beep(660,0,0.09,"triangle"); }
+function sndAsk(){ beep(520,0,0.1,"triangle"); beep(780,0.09,0.12,"triangle"); }
+function sndGood(){ beep(523,0,0.14,"triangle"); beep(659,0.11,0.14,"triangle"); beep(784,0.22,0.22,"triangle"); }
+function sndBad(){ beep(220,0,0.18,"sawtooth"); beep(185,0.13,0.24,"sawtooth"); }
+function sndFanfare(){ [523,659,784,1047].forEach(function(f,i){ beep(f,i*0.13,0.26,"triangle"); }); }
+
+/* ================= Game state ================= */
+var G = null;
+var selectedDiff = "normal";
+
+/* 家の場所・屋根・番地を毎回まぜる。同じ列の上下で屋根は重ならない */
+function shuffleVillage(){
+  var order = shuffle(VILLAGERS), nums = shuffle([1,2,3,4,5,6]);
+  var top = shuffle(["tri","trap","dome"]), turn = pick([1,2]);
+  order.forEach(function(v,i){
+    var c = i%3;
+    v.pos = i; v.row = i<3 ? "north" : "south"; v.col = ["west","mid","east"][c];
+    v.shape = i<3 ? top[c] : top[(c+turn)%3];
+    v.num = nums[i];
+  });
+}
+
+function newGame(diffKey){
+  shuffleVillage();
+  var diff = DIFFS[diffKey];
+  var ids = shuffle(VILLAGERS.map(function(v){return v.id;}));
+  var liars = ids.slice(0, diff.liars);
+  var forget = diff.forget ? ids[diff.liars] : null;
+  G = {
+    diff: diff, liars: liars, forget: forget,
+    score: 0, letterIndex: 0,
+    chances:{liar:diff.liars, forget:diff.forget}, known:{}, notRole:{}, nameHits:0, nameMisses:0,
+    stats: {}, totals: {correct:0, wrong:0, asks:0, askCostTotal:0, deliverPts:0, bonus:0},
+    senderDeck: [], outDeck: [],
+    phase: "play",
+    sender:null, recipient:null, outId:null, topicBy:{}, clues:[], asked:{},
+    asksUsed:0, attempts:0, wrongHouses:{}, selected:null, marks:{},
+    speaker:null
+  };
+  VILLAGERS.forEach(function(v){ G.stats[v.id]={ok:0,ng:0}; });
+  nextLetter();
+}
+
+function drawFromDeck(deckName, exclude){
+  if(!G[deckName].length) G[deckName] = shuffle(VILLAGERS.map(function(v){return v.id;}));
+  for(var i=0;i<G[deckName].length;i++){
+    if(exclude.indexOf(G[deckName][i])<0) return G[deckName].splice(i,1)[0];
+  }
+  G[deckName] = shuffle(VILLAGERS.map(function(v){return v.id;}));
+  return drawFromDeck(deckName, exclude);
+}
+
+function makeClue(personId){
+  var topic = G.topicBy[personId];
+  var trueVal = attrOf(BY_ID[G.recipient], topic);
+  var tellTruth;
+  if(G.liars.indexOf(personId)>=0) tellTruth = false;
+  else if(personId===G.forget) tellTruth = Math.random()<0.5;
+  else tellTruth = true;
+  var value = trueVal;
+  if(!tellTruth){
+    var others = TOPICS[topic].values.filter(function(x){return x!==trueVal;});
+    value = pick(others);
+  }
+  return {personId:personId, topic:topic, value:value, correct:(value===trueVal)};
+}
+
+function nextLetter(){
+  G.phase = "play";
+  G.sender = drawFromDeck("senderDeck", []);
+  var others = VILLAGERS.map(function(v){return v.id;}).filter(function(id){return id!==G.sender;});
+  G.recipient = pick(others);
+  G.outId = drawFromDeck("outDeck", [G.sender]);
+  var present = [G.sender].concat(others.filter(function(id){return id!==G.outId;}));
+  var topics = shuffle(TOPIC_KEYS);
+  G.topicBy = {};
+  present.forEach(function(id,i){ G.topicBy[id] = topics[i % topics.length]; });
+  if(present.length > TOPIC_KEYS.length){
+    G.topicBy[present[present.length-1]] = pick(TOPIC_KEYS);
+  }
+  G.clues = []; G.asked = {}; G.asksUsed = 0; G.attempts = 0;
+  G.wrongHouses = {}; G.selected = null; G.marks = {};
+  var first = makeClue(G.sender);
+  G.clues.push(first);
+  G.asked[G.sender] = true;
+  var sv = BY_ID[G.sender];
+  G.speaker = {id:G.sender, label:sv.name+"（依頼人）",
+    text: pick(SENDER_LINES).replace("{c}", clueText(first.topic, first.value))};
+  hideMessage();
+  renderAll();
+  announce("手紙"+(G.letterIndex+1)+"通目。依頼人は"+sv.name+"さん。"+cluePlain(first.topic,first.value)+"と言っている。");
+}
+
+function addScore(delta){
+  G.score += delta;
+  var f = $("scoreFloat");
+  f.textContent = (delta>0?"+":"") + delta;
+  f.style.color = delta>0 ? "var(--ok)" : "var(--ng)";
+  f.classList.remove("show"); void f.offsetWidth; f.classList.add("show");
+}
+
+function ask(personId){
+  if(!G || G.phase!=="play") return;
+  if(G.asked[personId] || personId===G.outId || G.asksUsed>=G.diff.asks) return;
+  G.asksUsed++; G.totals.asks++;
+  G.totals.askCostTotal += G.diff.askCost;
+  addScore(-G.diff.askCost);
+  var clue = makeClue(personId);
+  G.clues.push(clue);
+  G.asked[personId] = true;
+  var v = BY_ID[personId];
+  G.speaker = {id:personId, label:v.name,
+    text: pick(ASK_LINES).replace("{c}", clueText(clue.topic, clue.value))};
+  sndAsk();
+  hideMessage();
+  renderAll();
+  announce(v.name+"さんに聞いた。"+cluePlain(clue.topic,clue.value)+"。");
+}
+
+function selectHouse(id){
+  if(!G || G.phase!=="play") return;
+  if(id===G.sender){ showMessage("info","依頼人の"+BY_ID[id].name+"さん自身が宛先ではないよ。"); return; }
+  if(G.wrongHouses[id]){ showMessage("info",BY_ID[id].name+"さんの家は、もう違うと分かっているよ。"); return; }
+  G.selected = (G.selected===id) ? null : id;
+  sndClick();
+  renderAll();
+}
+
+function toggleMark(id){
+  if(!G || G.phase!=="play") return;
+  var cur = G.marks[id] || "";
+  G.marks[id] = cur==="" ? "cand" : (cur==="cand" ? "out" : "");
+  sndClick();
+  renderHouses();
+}
+
+function deliver(){
+  if(!G || G.phase!=="play" || !G.selected) return;
+  var target = G.selected;
+  G.attempts++;
+  if(target===G.recipient){
+    G.phase = "animating";
+    G.totals.correct++; G.totals.deliverPts += CORRECT_PTS;
+    addScore(CORRECT_PTS);
+    sndGood();
+    renderAll();
+    var card = document.querySelector('.house[data-id="'+target+'"]');
+    if(card) card.classList.add("delivered");
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(function(){ resolveLetter(true); }, reduced ? 60 : 780);
+  } else {
+    G.totals.wrong++; G.totals.deliverPts += WRONG_PTS;
+    addScore(WRONG_PTS);
+    G.wrongHouses[target] = true;
+    G.selected = null;
+    sndBad();
+    if(G.attempts>=MAX_ATTEMPTS){
+      G.phase = "animating";
+      renderAll();
+      setTimeout(function(){ resolveLetter(false); }, 420);
+    } else {
+      var v = BY_ID[target];
+      G.speaker = {id:target, label:v.name, text: pick(WRONG_LINES)};
+      showMessage("bad","誤配！ "+v.name+"さんの家ではなかった（"+WRONG_PTS+"点）。あと"+(MAX_ATTEMPTS-G.attempts)+"回届け直せるよ。");
+      renderAll();
+      var c2 = document.querySelector('.house[data-id="'+target+'"]');
+      if(c2) c2.classList.add("shake");
+      announce("誤配。"+v.name+"さんの家ではなかった。");
+    }
+  }
+}
+
+function resolveLetter(success){
+  G.phase = "resolved";
+  G.clues.forEach(function(c){
+    if(c.correct) G.stats[c.personId].ok++; else G.stats[c.personId].ng++;
+  });
+  var rv = BY_ID[G.recipient];
+  var isLast = G.letterIndex >= G.diff.letters-1;
+  var html = "";
+  if(success){
+    html += '<div class="stars" aria-hidden="true">' + starsHTML() + '</div>';
+    html += '<div class="phaseLbl">配達成功 +' + CORRECT_PTS + '点</div>';
+    html += '<h2>届いた！</h2>';
+  } else {
+    html += '<div class="phaseLbl">配達できなかった…</div>';
+    html += '<h2>手紙は郵便局へ戻った</h2>';
+  }
+  html += '<div class="revealWho">' + avatarSVG(rv)
+    + '<div class="rt">宛先は ' + rv.name + 'さん（' + rv.house + '）<small>'
+    + (success ? esc(THANKS[rv.id]) : "次は届けられるといいね。") + '</small></div></div>';
+  html += '<p class="lead" style="margin-bottom:2px">手がかりの答え合わせ</p>';
+  html += '<ul class="verdictList">';
+  G.clues.forEach(function(c){
+    var v = BY_ID[c.personId];
+    html += '<li>' + avatarSVG(v) + '<span><b>' + v.name + '</b>「' + cluePlain(c.topic,c.value) + '」</span>'
+      + '<span class="mark ' + (c.correct?"ok":"ng") + '">' + (c.correct?"○":"×") + '</span></li>';
+  });
+  html += '</ul>';
+  html += '<button class="bigBtn" id="nextBtn" type="button">'
+    + (isLast ? (chancesLeft() ? "配達おわり。最後の名指しへ" : "配達おわり。結果を見る") : "次の手紙へ（" + (G.letterIndex+2) + " / " + G.diff.letters + "通目）")
+    + '</button>';
+  if(!isLast && chancesLeft()) html += '<button class="subBtn" id="nameBtn" type="button">名指しする（今当てると嘘つき +' + bonusNow("liar") + '点）</button>';
+  if(!isLast && chancesLeft() && !G.chances.liar) html = html.replace("嘘つき +"+bonusNow("liar"), "うっかりさん +"+bonusNow("forget"));
+  openPhase(html);
+  if($("nameBtn")) $("nameBtn").addEventListener("click", function(){ sndClick(); showNaming(); });
+  announce(success ? "配達成功。宛先は"+rv.name+"さんだった。" : "配達失敗。宛先は"+rv.name+"さんだった。");
+  $("nextBtn").addEventListener("click", function(){
+    sndClick();
+    leaveLetter();
+  });
+  renderAll();
+}
+
+function starsHTML(){
+  var s="";
+  for(var i=0;i<16;i++){
+    s += '<i style="left:'+(Math.random()*96)+'%;animation-delay:'+(Math.random()*0.5)+'s"></i>';
+  }
+  return s;
+}
+
+/* ================= Accusation & result ================= */
+var ROLE_NAME = {liar:"嘘つき", forget:"うっかりさん"};
+var naming = {role:"liar", id:null, msg:""};
+function chancesLeft(){ return G.chances.liar + G.chances.forget; }
+function lettersLeft(){ return G.diff.letters-1-G.letterIndex; }
+function bonusNow(role){ return nameBonus(role, lettersLeft(), G.diff.letters); }
+function leaveLetter(){
+  if(lettersLeft()>0){ closePhase(); G.letterIndex++; nextLetter(); }
+  else if(chancesLeft() && G.phase!=="accuse"){ showNaming(); }
+  else finishGame();
+}
+function showNaming(){
+  G.phase = "accuse";
+  naming = {role: G.chances.liar ? "liar" : "forget", id:null, msg:""};
+  renderNaming();
+  renderAll();
+}
+function renderNaming(){
+  if(!G.chances[naming.role]) naming.role = naming.role==="liar" ? "forget" : "liar";
+  var role = naming.role, left = chancesLeft(), last = lettersLeft()===0;
+  var html = '<div class="phaseLbl">'+(last ? "最後の名指し" : "名指し")+'</div>';
+  html += '<h2>'+(left ? ROLE_NAME[role]+"は誰？" : "名指しはここまで")+'</h2>' + naming.msg;
+  if(left){
+    html += '<p class="lead" style="margin-bottom:6px">今当てると <b>+'+bonusNow(role)+'点</b>、外すと <b>'+NAME_MISS+'点</b>。'
+      + (last ? '自信がなければ、やめてもいいよ。' : '早いほど高い。次の手紙まで待ってもいいよ。') + '</p>';
+    if(G.diff.forget){
+      html += '<div class="roleTabs">';
+      ["liar","forget"].forEach(function(k){
+        html += '<button type="button" class="diffBtn'+(k===role?" sel":"")+'" data-role="'+k+'" aria-pressed="'+(k===role)+'"'+(G.chances[k]?"":" disabled")+'><b>'+ROLE_NAME[k]+'</b><small>あと'+G.chances[k]+'回</small></button>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="accuseGrid">';
+    VILLAGERS.forEach(function(v){
+      var st = G.stats[v.id], known = G.known[v.id], sel = naming.id===v.id;
+      var not = G.notRole[v.id] && G.notRole[v.id].indexOf(role)>=0;
+      html += '<button type="button" class="accuseCard'+(sel?(role==="liar"?" selLiar":" selForget"):"")+'" data-accuse="'+v.id+'"'+(known||not?" disabled":"")+' aria-pressed="'+sel+'">'
+        + avatarSVG(v)+'<b>'+v.name+'</b><small>○ '+st.ok+'　× '+st.ng+'<br>'
+        + (known ? ROLE_NAME[known] : not ? "ちがった" : sel ? ROLE_NAME[role]+"！" : "　")+'</small></button>';
+    });
+    html += '</div><button class="bigBtn" id="accuseBtn" type="button"'+(naming.id?"":" disabled")+'>'
+      + (naming.id ? BY_ID[naming.id].name+"さんを名指しする" : "あやしい人をタップ") + '</button>';
+  }
+  html += '<button class="'+(left?"subBtn":"bigBtn")+'" id="leaveBtn" type="button">'+(last ? "結果を見る" : (left?"名指しせずに":"")+"次の手紙へ")+'</button>';
+  openPhase(html);
+  document.querySelectorAll("[data-role]").forEach(function(b){
+    b.addEventListener("click", function(){ sndClick(); naming = {role:b.getAttribute("data-role"), id:null, msg:""}; renderNaming(); });
+  });
+  document.querySelectorAll("[data-accuse]").forEach(function(b){
+    b.addEventListener("click", function(){ sndClick(); naming.id = b.getAttribute("data-accuse"); renderNaming(); });
+  });
+  if($("accuseBtn")) $("accuseBtn").addEventListener("click", nameIt);
+  $("leaveBtn").addEventListener("click", function(){ sndClick(); leaveLetter(); });
+}
+function nameIt(){
+  var id = naming.id, role = naming.role, v = BY_ID[id];
+  if(!id || !G.chances[role]) return;
+  var hit = role==="liar" ? G.liars.indexOf(id)>=0 : G.forget===id;
+  var pts = hit ? bonusNow(role) : NAME_MISS;
+  G.chances[role]--;
+  G.totals.bonus += pts;
+  if(hit){ G.known[id] = role; G.nameHits++; sndGood(); }
+  else { (G.notRole[id] = G.notRole[id]||[]).push(role); G.nameMisses++; sndBad(); }
+  addScore(pts);
+  var text = hit ? "当たり！ "+v.name+"さんは"+ROLE_NAME[role]+"だった。 +"+pts+"点" : "はずれ… "+v.name+"さんは"+ROLE_NAME[role]+"ではなかった。 "+pts+"点";
+  naming = {role:role, id:null, msg:'<div class="nameMsg '+(hit?"ok":"ng")+'">'+text+'</div>'};
+  renderNaming(); renderAll();
+  announce(text);
+}
+
+function bestKey(k){ return "tegami_best_"+k; }
+function getBest(k){ var b = localStorage.getItem(bestKey(k)); return b===null ? null : Number(b); }
+function finishGame(){
+  var bonus = G.totals.bonus;
+  G.phase = "done";
+  sndFanfare();
+  var maxScore = G.diff.letters*CORRECT_PTS + G.diff.liars*250 + (G.diff.forget ? 130 : 0);
+  var ratio = G.score / maxScore;
+  var rank = ratio>=0.72 ? "村の名探偵郵便屋" : ratio>=0.52 ? "頼れる郵便屋さん" : ratio>=0.34 ? "駆け出し郵便屋さん" : "迷子の郵便屋さん";
+  var old = getBest(G.diff.key), isBest = old===null || G.score>old;
+  if(isBest) localStorage.setItem(bestKey(G.diff.key), G.score);
+  var forgetHit = G.known[G.forget]==="forget";
+  var html = '<div class="stars" aria-hidden="true">' + starsHTML() + '</div>';
+  html += '<div class="phaseLbl">結果発表</div>';
+  html += '<h2>' + G.score + '点</h2><p class="best">' + (isBest ? '自己ベスト！' : '自己ベスト ' + old + '点') + '</p>';
+  html += '<div class="rankBadge"><span class="rank">' + rank + '</span></div>';
+  html += '<div class="roleReveal">';
+  G.liars.forEach(function(id){
+    var v=BY_ID[id], st=G.stats[id];
+    var hit = G.known[id]==="liar";
+    html += '<div class="rr liar'+(hit?" hit":"")+'">'+avatarSVG(v)
+      + '<b>嘘つきは '+v.name+'さん</b>○ '+st.ok+'　× '+st.ng+'<br>'
+      + (hit ? "見破った！" : "見破れなかった…") + '</div>';
+  });
+  if(G.forget){
+    var fv=BY_ID[G.forget], fst=G.stats[G.forget];
+    html += '<div class="rr forget'+(forgetHit?" hit":"")+'">'+avatarSVG(fv)
+      + '<b>うっかりさんは '+fv.name+'さん</b>○ '+fst.ok+'　× '+fst.ng+'<br>'
+      + (forgetHit ? "当てた！" : "当てられなかった…") + '</div>';
+  }
+  html += '</div>';
+  html += '<table class="scoreTable">'
+    + '<tr><td>配達（成功 '+G.totals.correct+' / '+G.diff.letters+'通、誤配 '+G.totals.wrong+'回）</td><td>'+G.totals.deliverPts+'点</td></tr>'
+    + '<tr><td>聞き込み（'+G.totals.asks+'人）</td><td>'+(-G.totals.askCostTotal)+'点</td></tr>'
+    + '<tr><td>名指し（当たり '+G.nameHits+'回、はずれ '+G.nameMisses+'回）</td><td>'+(bonus>0?'+':'')+bonus+'点</td></tr>'
+    + '<tr class="total"><td>合計</td><td>'+G.score+'点</td></tr></table>';
+  html += '<button class="bigBtn" id="againBtn" type="button">もう一回遊ぶ（'+G.diff.name+'）</button>';
+  html += '<button class="subBtn" id="titleBtn" type="button">難易度を変える</button>';
+  openPhase(html);
+  renderAll();
+  announce("結果は"+G.score+"点。"+rank+"。");
+  $("againBtn").addEventListener("click", function(){ sndClick(); closePhase(); newGame(G.diff.key); });
+  $("titleBtn").addEventListener("click", function(){ sndClick(); closePhase(); renderDiffRow(); $("titleOverlay").classList.add("open"); });
+}
+
+/* ================= Rendering ================= */
+function announce(msg){ $("liveRegion").textContent = msg; }
+function showMessage(kind,msg){
+  var bar=$("messageBar"); bar.className=kind; bar.textContent=msg;
+}
+function hideMessage(){ var bar=$("messageBar"); bar.className=""; bar.textContent=""; }
+function openPhase(html){ $("phaseSheet").innerHTML=html; $("phaseOverlay").classList.add("open"); }
+function closePhase(){ $("phaseOverlay").classList.remove("open"); }
+
+function matchCount(v){
+  var n=0;
+  G.clues.forEach(function(c){ if(attrOf(v,c.topic)===c.value) n++; });
+  return n;
+}
+
+function renderHouses(){
+  var wrap = $("houses");
+  if(!G){ wrap.innerHTML=""; return; }
+  var html = "";
+  VILLAGERS.slice().sort(function(a,b){return a.pos-b.pos;}).forEach(function(v, idx){
+    if(idx===3) html += '<div class="pathRow" aria-hidden="true"><span>村の大通り</span></div>';
+    var st = G.stats[v.id];
+    var isSender = v.id===G.sender, isOut = v.id===G.outId;
+    var isWrong = !!G.wrongHouses[v.id], isSel = G.selected===v.id;
+    var mark = G.marks[v.id]||"";
+    var cls = "house" + (isSel?" selected":"") + (isSender?" isSender":"") + (isWrong?" wrongHouse":"");
+    var parity = v.num%2===1 ? "奇数" : "偶数";
+    html += '<div class="'+cls+'" data-id="'+v.id+'" role="button" tabindex="0" aria-label="'
+      + v.name+'さんの'+v.house+'を届け先に選ぶ">';
+    html += '<span class="numBadge">'+v.num+'番地</span>';
+    html += '<button type="button" class="markBtn'+(mark?" "+mark:"")+'" data-mark="'+v.id+'" aria-label="'+v.name+'さんの家にメモ印を付ける">'
+      + (mark==="cand"?"◎":mark==="out"?"✕":"印") + '</button>';
+    html += houseSVG(v);
+    if(isSel) html += '<span class="destBadge">届け先</span>';
+    if(isWrong) html += '<span class="wrongBadge">宛先じゃない</span>';
+    html += '<div class="who">'+avatarSVG(v)+'<div class="nm"><b>'+v.name+'</b><small>'+v.job+'</small></div></div>';
+    var colShort = {west:"西列",mid:"真ん中",east:"東列"}[v.col];
+    var shapeShort = {tri:"三角屋根",trap:"台形屋根",dome:"丸屋根"}[v.shape];
+    html += '<div class="tags"><span>'+(v.row==="north"?"北側":"南側")+'</span><span>'
+      + colShort+'</span><span>'+shapeShort+'</span><span>'+parity+'番地</span></div>';
+    html += '<div class="record">'
+      + ((st.ok+st.ng)===0
+          ? '<span class="none">手がかり記録なし</span>'
+          : '<span class="okc">○ '+st.ok+'</span><span class="ngc">× '+st.ng+'</span>')
+      + '</div>';
+    if(G.known[v.id]) html += '<span class="knownTag '+G.known[v.id]+'">'+ROLE_NAME[G.known[v.id]]+'</span>';
+    else if(G.notRole[v.id]) html += '<span class="knownTag">'+G.notRole[v.id].map(function(x){return ROLE_NAME[x];}).join("・")+'ではない</span>';
+    if(G.diff.key==="easy" && G.clues.length && !isSender){
+      html += '<span class="matchBadge">手がかり一致 '+matchCount(v)+' / '+G.clues.length+'</span>';
+    }
+    html += '<div class="cardBtn">';
+    if(isSender){
+      html += '<div class="statusBadge sender">依頼人</div>';
+    } else if(isOut){
+      html += '<div class="statusBadge out">お出かけ中</div>';
+    } else if(G.asked[v.id]){
+      html += '<div class="statusBadge asked">聞いた ✓</div>';
+    } else {
+      var dis = (G.phase!=="play" || G.asksUsed>=G.diff.asks) ? " disabled" : "";
+      html += '<button type="button" class="askBtn" data-ask="'+v.id+'"'+dis+'>'
+        + TOPICS[G.topicBy[v.id]].short+'を聞く -'+G.diff.askCost+'</button>';
+    }
+    html += '</div></div>';
+  });
+  wrap.innerHTML = html;
+  wrap.querySelectorAll(".house").forEach(function(card){
+    card.addEventListener("click", function(e){
+      if(e.target.closest("[data-ask]") || e.target.closest("[data-mark]")) return;
+      selectHouse(card.getAttribute("data-id"));
+    });
+    card.addEventListener("keydown", function(e){
+      if(e.key==="Enter" || e.key===" "){ e.preventDefault(); selectHouse(card.getAttribute("data-id")); }
+    });
+  });
+  wrap.querySelectorAll("[data-ask]").forEach(function(btn){
+    btn.addEventListener("click", function(){ ask(btn.getAttribute("data-ask")); });
+  });
+  wrap.querySelectorAll("[data-mark]").forEach(function(btn){
+    btn.addEventListener("click", function(){ toggleMark(btn.getAttribute("data-mark")); });
+  });
+}
+
+function renderSide(){
+  if(!G) return;
+  $("letterMetaL").textContent = "手紙 " + (G.letterIndex+1) + " / " + G.diff.letters + "通目";
+  $("letterMetaR").textContent = "届け直し あと" + Math.max(0, MAX_ATTEMPTS-G.attempts) + "回";
+  if(G.speaker){
+    $("speakerAvatar").innerHTML = avatarSVG(BY_ID[G.speaker.id]);
+    $("speakerName").textContent = G.speaker.label;
+    $("speakerText").innerHTML = G.speaker.text;
+  }
+  var list = $("clueList");
+  list.innerHTML = G.clues.map(function(c){
+    var v = BY_ID[c.personId];
+    return '<li>'+avatarSVG(v)+'<div class="ct">'+clueText(c.topic,c.value)
+      + '<small>'+v.name+'さん（'+TOPICS[c.topic].short+'の手がかり）</small></div></li>';
+  }).join("");
+  $("clueEmpty").style.display = G.clues.length ? "none" : "";
+  $("tipAskCost").textContent = G.diff.askCost + "点";
+}
+
+function renderHUD(){
+  if(!G) return;
+  $("scoreVal").textContent = G.score;
+  $("letterVal").textContent = Math.min(G.letterIndex+1, G.diff.letters) + " / " + G.diff.letters;
+  $("askVal").textContent = Math.max(0, G.diff.asks-G.asksUsed) + "人";
+  var dots = "";
+  for(var i=0;i<G.diff.letters;i++){
+    dots += '<span class="env'+(i<G.letterIndex?" done":i===G.letterIndex?" now":"")+'"></span>';
+  }
+  $("progressDots").innerHTML = dots;
+  var info = $("selInfo"), btn = $("deliverBtn");
+  if(G.phase!=="play"){
+    info.innerHTML = "配達の結果を確認してね<small>次の手紙へ進めるよ</small>";
+    btn.disabled = true;
+  } else if(G.selected){
+    var v = BY_ID[G.selected];
+    info.innerHTML = "届け先：" + v.name + "さんの" + v.house
+      + "<small>よければ右のボタンで配達。別の家をタップで変更できるよ</small>";
+    btn.disabled = false;
+  } else {
+    info.innerHTML = "届け先の家を選んでね"
+      + "<small>手がかりはあと" + (G.diff.asks-G.asksUsed) + "人に聞ける（1人 -" + G.diff.askCost + "点）</small>";
+    btn.disabled = true;
+  }
+}
+
+function renderAll(){ renderHUD(); renderHouses(); renderSide(); }
+
+/* ================= Title / wiring ================= */
+function renderDiffRow(){
+  var b = getBest(selectedDiff);
+  $("bestLine").textContent = b===null ? "" : "自己ベスト（"+DIFFS[selectedDiff].name+"） "+b+"点";
+  $("diffRow").innerHTML = Object.keys(DIFFS).map(function(k){
+    var d = DIFFS[k];
+    return '<button type="button" class="diffBtn'+(k===selectedDiff?" sel":"")+'" data-diff="'+k+'" aria-pressed="'+(k===selectedDiff)+'">'
+      + '<b>'+d.name+'</b><small>'+d.desc+'</small></button>';
+  }).join("");
+  document.querySelectorAll("[data-diff]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      selectedDiff = btn.getAttribute("data-diff");
+      sndClick(); renderDiffRow();
+    });
+  });
+}
+
+function setTone(t){ document.documentElement.dataset.tone=t; $("toneBtn").textContent = t==="dark" ? "明るくする" : "暗くする"; }
+setTone(localStorage.getItem("ita_tone")||"light");
+$("toneBtn").addEventListener("click", function(){ var t=document.documentElement.dataset.tone==="dark"?"light":"dark"; localStorage.setItem("ita_tone",t); setTone(t); });
+shuffleVillage();
+$("titleScene").innerHTML = VILLAGERS.slice(0,3).map(houseSVG).join("");
+renderDiffRow();
+
+$("startBtn").addEventListener("click", function(){
+  sndAsk();
+  $("titleOverlay").classList.remove("open");
+  newGame(selectedDiff);
+});
+$("deliverBtn").addEventListener("click", deliver);
+$("helpBtn").addEventListener("click", function(){ sndClick(); $("helpOverlay").classList.add("open"); });
+$("helpClose").addEventListener("click", function(){ $("helpOverlay").classList.remove("open"); });
+$("helpOk").addEventListener("click", function(){ $("helpOverlay").classList.remove("open"); });
+$("soundBtn").addEventListener("click", function(){
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "音 ON" : "音 OFF";
+  this.setAttribute("aria-pressed", String(soundOn));
+  if(soundOn) sndClick();
+});
+document.addEventListener("keydown", function(e){
+  if(e.key==="Escape") $("helpOverlay").classList.remove("open");
+});
+</script>
+</body>
+</html>
