@@ -3,264 +3,205 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>種まき | Fの板 一人用ことばゲーム</title>
+<title>種まき - Fの板</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
 <style>
-  :root{
-    --bg:#f6f3ea; --paper:#fffdf6; --ink:#2f2a22; --muted:#7a7263;
-    --line:#ddd5c2; --accent:#4d7c4d; --accent-soft:#e8f0e2;
-    --bad:#b0413e; --bad-soft:#f9e9e7; --good:#2e6b34; --good-soft:#e6f3e4;
-    --warn:#8a6d1f; --warn-soft:#faf3da;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);
-    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
-    line-height:1.7;}
-  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
-  header{margin-bottom:18px}
-  h1{font-size:28px;margin:0 0 4px;letter-spacing:.04em}
-  h1 .leaf{color:var(--accent)}
-  .sub{color:var(--muted);font-size:14px;margin:0}
-  .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;
-    padding:18px;margin:14px 0}
-  .card h2{font-size:16px;margin:0 0 10px}
-  .theme-name{font-size:24px;font-weight:700;margin:2px 0 8px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
-  .chip{display:inline-block;padding:3px 12px;border-radius:999px;font-size:15px}
-  .chip.bad{background:var(--bad-soft);color:var(--bad);border:1px solid #e5c4c1}
-  .chip.must{background:var(--good-soft);color:var(--good);border:1px solid #c2dcc0}
-  .label{font-size:12px;color:var(--muted);letter-spacing:.08em}
-  .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
-  .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-  button{font:inherit;font-size:14px;padding:8px 16px;border-radius:8px;
-    border:1px solid var(--line);background:#fff;cursor:pointer}
-  button:hover{border-color:var(--accent)}
-  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
-  button.primary:hover{opacity:.92}
-  select{font:inherit;font-size:14px;padding:8px;border-radius:8px;border:1px solid var(--line);background:#fff}
-  textarea{width:100%;min-height:180px;font:inherit;font-size:16px;line-height:1.8;
-    padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;resize:vertical}
-  textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
-  .count{font-size:13px;color:var(--muted);text-align:right;margin-top:4px}
-  .result{border-radius:10px;padding:12px 14px;font-size:15px;display:none}
-  .result.show{display:block}
-  .result.pass{background:var(--good-soft);border:1px solid #c2dcc0}
-  .result.fail{background:var(--bad-soft);border:1px solid #e5c4c1}
-  .result ul{margin:6px 0 0;padding-left:20px}
-  .records{font-size:14px}
-  .records li{margin:4px 0}
-  .records .none{color:var(--muted)}
-  details{font-size:13px;color:var(--muted)}
-  details summary{cursor:pointer;font-size:14px;color:var(--ink)}
-  code{background:#f0ebdd;padding:1px 5px;border-radius:4px;font-size:12.5px}
-  pre{background:#2f2a22;color:#f2edda;border-radius:10px;padding:12px;overflow-x:auto;font-size:12.5px;line-height:1.6}
-  footer{color:var(--muted);font-size:12.5px;margin-top:26px}
-  a{color:var(--accent)}
+:root{--bg:#f3f4f8;--panel:#fff;--ink:#1f2333;--sub:#5a6076;--line:#d9dce6;--accent:#3d3f9f;--soft:#e9eaf7;--bad:#b3261e;--badsoft:#fbeae8;--good:#1d6b3c;--goodsoft:#e5f3e9}
+:root[data-tone=dark]{--bg:#16181f;--panel:#20232d;--ink:#eceef5;--sub:#aeb4c6;--line:#3a3f4e;--accent:#b3b6ff;--soft:#2c2f45;--bad:#ff9d94;--badsoft:#43282a;--good:#8fd6a5;--goodsoft:#22382b;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;font-size:17px;line-height:1.7}
+button,select,textarea{font:inherit;color:inherit}button{font-size:16px;background:var(--panel);border:1px solid var(--sub);border-radius:6px;padding:7px 14px;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+.main{background:var(--accent);color:var(--panel);border-color:var(--accent);font-weight:700;padding:11px 26px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}[hidden]{display:none!important}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{color:var(--accent);font-weight:700;text-decoration:none}header button{padding:4px 12px;font-size:15px;border-color:var(--line)}
+.wrap{max-width:760px;margin:0 auto;padding:16px 20px 56px}h1{font-size:26px;line-height:1.45}h2{font-size:19px;line-height:1.5}.muted{color:var(--sub);font-size:16px}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}#tabs button{font-weight:700;padding:9px 4px}#tabs [aria-pressed=true]{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:14px}
+.theme{font-size:30px;font-weight:700;line-height:1.4}.line{margin-top:8px;display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center}.card>.line>span:first-child{color:var(--sub);font-size:16px;min-width:6.2em}
+.chip{padding:1px 12px;border-radius:6px;font-weight:700}.ng{background:var(--badsoft);color:var(--bad)}.ok{background:var(--goodsoft);color:var(--good)}.ng.hit{background:var(--bad);color:var(--panel)}
+.new{animation:grow .7s ease-out}@keyframes grow{0%{transform:scale(.2);opacity:0}60%{transform:scale(1.25)}100%{transform:none}}
+textarea{display:block;width:100%;min-height:150px;font-size:18px;line-height:1.8;padding:12px;margin-top:14px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);resize:vertical}
+#state{display:flex;justify-content:space-between;gap:12px;margin-top:6px}#state b{font-variant-numeric:tabular-nums}#tip{font-weight:700}#tip.bad{color:var(--bad)}#tip.good{color:var(--good)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}select{font-size:16px;padding:7px;border:1px solid var(--sub);border-radius:6px;background:var(--panel)}
+#bloom{text-align:center}#bloom svg{width:150px;height:170px}.quote{font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px;text-align:left}
+#bed{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:4px;background:linear-gradient(#cfe6f5 0 72px,#a9cf86 72px);border-radius:8px;padding:12px 8px}#bed button{background:none;border:0;padding:0;color:#1f2333;font-size:15px;line-height:1.4}#bed svg{display:block;width:100%;height:98px}
+#quizText{min-height:9em;font-size:20px;line-height:1.8}#quizText p{animation:show .5s}@keyframes show{from{opacity:0}}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}#choices button{font-size:19px;font-weight:700;min-height:58px}#choices .right{background:var(--goodsoft);color:var(--good);border:2px solid var(--good);opacity:1}#choices .wrong{background:var(--badsoft);color:var(--bad);border:2px solid var(--bad);opacity:1}
+#link{width:100%;margin-top:10px;font:inherit;font-size:16px;padding:7px;background:var(--bg);color:inherit;border:1px solid var(--sub);border-radius:6px}
+@media(max-width:600px){header{padding:8px 14px}.wrap{padding:8px 10px 40px}h1{font-size:21px}.card{padding:12px 14px}.theme{font-size:26px}#tabs{margin:6px 0 10px}#tabs button{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
+<header><a href="./game.html">← ゲーム広場に戻る</a><button type="button" id="toneBtn">暗くする</button></header>
 <div class="wrap">
-  <header>
-    <h1><span class="leaf">🌱</span> 種まき</h1>
-    <p class="sub">Fの板の一人用ことばゲーム。お題の制限をくぐって、短い文章をひとつ残す。</p>
-  </header>
+  <h1>🌱 種まき</h1>
+  <div id="tabs"><button type="button" data-tab="write">書く</button><button type="button" data-tab="quiz">お題当て</button><button type="button" data-tab="garden">庭</button></div>
 
-  <section class="card" aria-label="お題">
-    <div class="label">テーマ</div>
-    <div class="theme-name" id="themeName">—</div>
-    <div class="label">使ってはいけない言葉</div>
-    <div class="chips" id="forbiddenChips"></div>
-    <div class="label">必ず入れる言葉</div>
-    <div class="chips" id="requiredChip"></div>
-    <p class="hint" id="themeHint"></p>
-    <div class="row">
-      <button type="button" id="dailyBtn">今日のお題</button>
-      <button type="button" id="randomBtn">別のお題を引く</button>
-      <select id="themeSelect" aria-label="お題を選ぶ"></select>
-    </div>
-  </section>
+  <div id="write">
+    <section class="card" id="desk">
+      <p class="muted">お題のことを、使えない言葉をよけて書きます。</p>
+      <p class="theme" id="theme"></p>
+      <div class="line"><span>必ず入れる</span><span class="chip ok" id="must"></span></div>
+      <div class="line"><span>使えない</span><span class="line" style="margin:0" id="ngs"></span></div>
+      <div class="line"><span>🌿 雑草</span><span class="line" style="margin:0" id="weeds"></span></div>
+      <textarea id="text" maxlength="500" aria-label="文章" placeholder="ここに書く（声で入力してもよい）"></textarea>
+      <div id="state"><span id="tip" role="status"></span><span><b id="count">0</b>文字</span></div>
+      <div class="row"><button type="button" class="main" id="plant" disabled>種をまく</button><button type="button" id="hintBtn">コツを見る</button></div>
+      <p class="muted" id="hint" hidden style="margin-top:8px"></p>
+      <div class="row"><button type="button" id="other">別のお題</button><select id="pickTheme" aria-label="お題を選ぶ"></select></div>
+    </section>
+    <section class="card" id="bloom" hidden></section>
+    <section class="card"><h2>雑草って？</h2><p class="muted">書いていると、使えない言葉が1つずつ生えてきます（10・20・40・60文字）。もう書いた言葉が生えたら、言いかえてください。30文字からまけて、よけた雑草が多いほど大きな花になります。</p></section>
+  </div>
 
-  <section class="card" aria-label="文章を書く">
-    <h2>文章を書く（60〜500文字）</h2>
-    <textarea id="textInput" placeholder="ここに短い文章を書く。テーマに一番近い言葉が使えないとき、別の景色から入ると書きやすい。"></textarea>
-    <div class="count"><span id="charCount">0</span> 文字</div>
-    <div class="row">
-      <button type="button" class="primary" id="judgeBtn">判定する</button>
-      <button type="button" id="copyBtn">文章をコピー</button>
-      <button type="button" id="clearBtn">消す</button>
-    </div>
-    <div class="result" id="resultBox" role="status"></div>
-  </section>
+  <div id="quiz" hidden>
+    <section class="card" id="quizBox"></section>
+  </div>
 
-  <section class="card records" aria-label="合格の記録">
-    <h2>合格の記録（この端末の中だけ）</h2>
-    <ul id="recordList"><li class="none">まだ無い。最初のひとつをまいてみよう。</li></ul>
-    <p class="hint">本番では、この記録が板のサーバー側に残る形になる想定。試作では端末の中にだけ残る。</p>
-  </section>
-
-  <section class="card">
-    <details>
-      <summary>判定の仕組み（作る人向け）</summary>
-      <p>判定は板のCTFと同じ流儀：文章と条件の言葉を両方 NFKC 正規化し、空白を全部取り除いて、部分一致で見る。
-      禁止の言葉が1つでも含まれていたら不合格、必須の言葉が含まれていなかったら不合格、文字数が範囲外でも不合格。</p>
-      <p>お題はこんな形のデータで持つ：</p>
-      <pre>{
-  "theme": "宇宙",
-  "forbidden": ["銀河", "太陽"],
-  "required": "星"
-}</pre>
-      <p>サーバー版の組み込み方は、同じフォルダの <code>worker-api-spec.md</code> にまとめてある。</p>
-    </details>
-  </section>
-
-  <footer>
-    Fの板 ゲーム広場の試作ページ。置き場所の想定は <code>ita/tanemaki.html</code>。
-  </footer>
+  <div id="garden" hidden>
+    <section class="card"><h2 id="gardenHead"></h2><p class="muted" id="gardenNote"></p><div id="bed" style="margin-top:10px"></div></section>
+    <section class="card" id="read" hidden></section>
+  </div>
 </div>
-
 <script>
 "use strict";
-const THEMES = [
-  { theme:"宇宙",   forbidden:["銀河","太陽"],   required:"星",
-    hint:"一番言いたくなる言葉を外して、光や闇の方から書く。" },
-  { theme:"海",     forbidden:["波","船"],       required:"塩",
-    hint:"水の広がりと、口に残る味の方から書く。" },
-  { theme:"森",     forbidden:["木","緑"],       required:"苔",
-    hint:"幹ではなく、足元の湿り気の方から書く。" },
-  { theme:"雨の日", forbidden:["傘","雲"],       required:"水たまり",
-    hint:"空ではなく、足元に映る景色の方から書く。" },
-  { theme:"台所",   forbidden:["包丁","鍋"],     required:"湯気",
-    hint:"切る道具ではなく、立ちのぼる白さの方から書く。" },
-  { theme:"図書室", forbidden:["本","紙"],       required:"静けさ",
-    hint:"背の高い棚と、人の気配の薄さの方から書く。" },
-  { theme:"駅",     forbidden:["電車","切符"],   required:"放送",
-    hint:"乗り物そのものではなく、人の流れと声の方から書く。" },
-  { theme:"冬の朝", forbidden:["雪","寒い"],     required:"息",
-    hint:"白いものではなく、口から出る白さの方から書く。" },
-  { theme:"猫",     forbidden:["毛","しっぽ"],   required:"窓",
-    hint:"体ではなく、いた場所の温もりの方から書く。" },
-  { theme:"工場",   forbidden:["機械","煙"],     required:"手",
-    hint:"装置ではなく、働く人の所作の方から書く。" },
-  { theme:"記憶",   forbidden:["思い出","昔"],   required:"名前",
-    hint:"過去という言葉ではなく、呼ばれたときの響きの方から書く。" },
-  { theme:"未来",   forbidden:["夢","希望"],     required:"約束",
-    hint:"願いという言葉ではなく、交わした言葉の方から書く。" }
+// ---------- お題 ----------
+// ng: 使えない言葉 / also: その言葉の別の書き方 / skip: 中に同じ字があっても、ちがう言葉なので数えないもの
+const T = [
+  { t: "宇宙", ng: ["銀河", "太陽"], must: "星", weeds: ["空", "光", "暗", "遠"], c: "#6a5acd", hint: "一番言いたくなる言葉を外して、音や重さの方から書く。",
+    q: ["上も下もない。|どれだけ叫んでも、声はどこへも届かない。|窓の外に、青く丸いふるさとが浮かんでいる。", "手をはなしたペンが、落ちずにとまっている。|ここでは一日に十六回、朝が来る。|帰ったら、まず重さを思い出す練習をする。"] },
+  { t: "海", ng: ["波", "船"], must: "塩", weeds: ["青", "魚", "砂", "夏"], c: "#1f86c9", hint: "水の広がりと、口に残る味の方から書く。",
+    q: ["くり返す音を聞いているうちに、言いたかったことを忘れた。|くつの中が、いつまでもざらざらする。|拾った貝がらを、ポケットに入れて帰る。", "遠くの線は、まっすぐに見えて少し丸い。|下へ行くほど暗く、冷たく、静かになる。|そこで光っているのは、魚のほうだ。"] },
+  { t: "森", ng: ["木", "緑"], must: "苔", weeds: ["葉", "鳥", "土", "道"], c: "#3f8f4a", hint: "幹ではなく、足元の湿り気の方から書く。",
+    q: ["だれかに見られている気がして、ふり返る。|足の下は、何年分もの落ち葉でふかふかだ。|遠くで鳥が鳴いて、道が分からなくなっていた。", "昼なのに、うす暗い。|見上げると、すき間から光がこぼれてくる。|きのこを見つけて、くまの話を思い出した。"] },
+  { t: "雨の日", ng: ["傘", "雲"], must: "水たまり", weeds: ["空", "音", "靴", "濡"], c: "#4f7fb8", hint: "空ではなく、足元に映る景色の方から書く。",
+    q: ["今日は洗たくをあきらめた。|屋根をたたく音が、だんだん速くなる。|長ぐつの子だけが、うれしそうに歩いていく。", "くつ下の先が、つめたい。|改札の床に、小さなしずくの道ができている。|かえるだけが、朝から元気だ。"] },
+  { t: "台所", ng: ["包丁", "鍋"], must: "湯気", weeds: ["母", "味", "火", "皿"], c: "#e07b39", hint: "切る道具ではなく、立ちのぼる白さの方から書く。",
+    q: ["とんとんという音で目がさめた。|つまみ食いを見つかって、味見だと言いはる。|冷蔵庫の前で、今夜の献立を考える。", "いちばん火に近い場所に、母はいつも立っていた。|しょうゆのにおいが、ろうかまで来る。|流しには、洗っていない皿が三枚。"] },
+  { t: "図書室", ng: ["本", "紙"], must: "静けさ", weeds: ["棚", "読", "文字", "窓"], c: "#9a6b3f", hint: "背の高い影と、人の気配の薄さの方から書く。",
+    q: ["くしゃみをしたら、みんながこちらを見た。|同じ物語を、前に借りた人の名前がある。|返す日を、また一日すぎてしまった。", "せの高いたなの間で、迷子になるのが好きだった。|ページをめくる音だけが聞こえる。|夕方のチャイムで、続きは来週になった。"] },
+  { t: "駅", ng: ["電車", "切符"], must: "放送", weeds: ["人", "待", "朝", "線"], c: "#c2456b", hint: "乗り物そのものではなく、流れと声の方から書く。",
+    q: ["「またね」のあとの時間が、長い。|白い線の内側で、みんな同じ方を見ている。|改札のむこうで、手をふる人が小さくなる。", "朝は急ぎ足、夜はため息の多い場所。|階段をかけ上がったのに、ドアは目の前で閉まった。|次は七分後だ。"] },
+  { t: "冬の朝", ng: ["雪", "寒"], must: "息", weeds: ["白", "布団", "冷", "手"], c: "#6fa8c9", hint: "見える物ではなく、起きてすぐの体の方から書く。",
+    q: ["ふとんから出るまでに、十分かかった。|水道の水が、指に刺さる。|しもばしらを踏みながら、まだ暗い道を行く。", "窓が、内側から白くくもっている。|ストーブの前は、もう弟に取られていた。|手ぶくろを探しているうちに、七時を過ぎた。"] },
+  { t: "猫", ng: ["毛", "しっぽ"], must: "窓", weeds: ["鳴", "膝", "寝", "丸"], c: "#e0a030", hint: "体ではなく、いた場所の温もりの方から書く。",
+    q: ["呼んでも来ないのに、呼ばないと来る。|ひざの上が、あたたかくて動けない。|あくびをして、のどを鳴らして、また丸くなった。", "へいの上を、音も立てずに歩いていく。|新しい箱を買うと、中身より箱を気に入る。|夜中の三時に、ひとりで運動会をしている。"] },
+  { t: "工場", ng: ["機械", "煙"], must: "手", weeds: ["油", "音", "働", "汗"], c: "#7a7f8c", hint: "装置ではなく、そこにいる人の動きの方から書く。",
+    q: ["ベルが鳴ると、みんなが同じ場所に戻る。|同じ形のものが、一列になって流れてくる。|ヘルメットの下で、父はねじを一つずつ確かめた。", "油のにおいが、服から取れない。|昼も夜も、明かりが消えない建物だ。|きのう作った部品が、今日はどこかで車になる。"] },
+  { t: "記憶", ng: ["思い出", "昔"], must: "名前", weeds: ["忘", "写真", "声", "子ども"], c: "#a066b0", hint: "過去という言葉ではなく、呼ばれた時の響きの方から書く。",
+    q: ["なくしたと思っていたのに、においひとつで戻ってきた。|覚えていたはずの顔が、少しずつぼやけていく。|忘れたことさえ、いつか忘れる。", "引き出しの奥に、しまってある。|二人で話すと、同じ日のことなのに少しちがう。|テストの前の夜だけ、もっと入ればいいのにと思う。"] },
+  { t: "未来", ng: ["夢", "希望"], must: "約束", weeds: ["明日", "新しい", "子ども", "空"], c: "#e0608a", hint: "願いという言葉ではなく、交わした言葉の方から書く。",
+    q: ["まだだれも、見たことがない。|カレンダーをめくっても、めくっても、追いつけない。|十年後のわたしへ、と手紙を書いた。", "決まっているようで、決まっていない。|空を飛ぶ車は、まだ来ない。|今日まいた種が、いつか答えを教えてくれる。"] }
 ];
-const MIN_LEN = 60, MAX_LEN = 500;
-const STORE_KEY = "tanemaki_passes_v1";
+const ALSO = { 銀河: ["ぎんが"], 太陽: ["たいよう"], 宇宙: ["うちゅう"], 船: ["ふね"], 緑: ["みどり"], 苔: ["こけ"], 包丁: ["ほうちょう"], 鍋: ["なべ"], 台所: ["だいどころ"], 図書室: ["としょしつ"], 電車: ["でんしゃ"], 切符: ["きっぷ"], 寒: ["さむい", "さむく", "さむさ"], しっぽ: ["尻尾"], 猫: ["ねこ"], 工場: ["こうじょう"], 機械: ["きかい"], 煙: ["けむり"], 思い出: ["おもいで", "想い出"], 昔: ["むかし"], 夢: ["ゆめ"], 未来: ["みらい"], 希望: ["きぼう"], 光: ["ひかり"], 魚: ["さかな"], 靴: ["くつ"], 濡: ["ぬれ"], 布団: ["ふとん"], 文字: ["もじ"], 写真: ["しゃしん"], 忘: ["わすれ"], 子ども: ["子供", "こども"], 明日: ["あした"], 新しい: ["あたらしい"], 働: ["はたらく", "はたらい"], 湯気: ["ゆげ"], 静けさ: ["しずけさ"], 水たまり: ["水溜まり", "水溜り", "みずたまり"], 名前: ["なまえ"], 約束: ["やくそく"], 塩: ["しお"], 放送: ["ほうそう"], 窓: ["まど"], 膝: ["ひざ"], 汗: ["あせ"], 皿: ["さら"], 棚: ["たな"], 鳥: ["とり"] };
+const SKIP = { 本: ["本当", "日本", "本人", "本気", "本物", "基本", "本日", "本音", "本来", "一本", "二本", "三本", "本心", "山本", "本番"], 木: ["木曜"], 波: ["電波", "音波"], 紙: ["手紙", "表紙"], 手: [], 空: ["空気", "空っぽ", "空席", "空腹"], 人: [], 明日: [], 船: [], 丸: [], 道: ["道具", "水道", "鉄道"], 味: ["意味", "興味", "気味"], 音: ["本音"], 鍋: [], 靴: ["ゆっくつ", "きゅうくつ", "たいくつ", "いくつ"], 皿: ["さらさら", "さらに", "まっさら", "ことさら"], 棚: ["あなた", "かなた", "そなた"], 鳥: ["ひとり", "ふたり", "とりあ", "ゆとり", "しとり"], 汗: ["しあわせ", "あせら", "あせっ"], 苔: [], 鳴: [] };
+const N1 = s => (s || "").normalize("NFKC").toLowerCase().replace(/[\s、。，．,.!?！？「」『』・…ー〜~-]/g, "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+// 言葉が入っているか。ひらがなで書いても見つける。kind が must の時は、ちがう言葉の中でもよしとしない
+function has(text, w){
+  let s = N1(text); for (const k of SKIP[w] || []) s = s.split(N1(k)).join("＿");
+  return [w].concat(ALSO[w] || []).some(v => s.includes(N1(v)));
+}
+const len = s => Array.from((s || "").replace(/\s/g, "")).length;
+function lazy(s){ // 同じ字や、同じ文のくり返し
+  const a = Array.from(N1(s)), b = new Set(); for (let i = 0; i < a.length - 1; i++) b.add(a[i] + a[i + 1]); return b.size < (a.length - 1) * 0.6 || new Set(a).size < 12;
+}
+const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function setTone(t){ document.documentElement.dataset.tone = t; $("toneBtn").textContent = t === "dark" ? "明るくする" : "暗くする"; }
+setTone(localStorage.getItem("ita_tone") || "light");
+$("toneBtn").onclick = () => { const t = document.documentElement.dataset.tone === "dark" ? "light" : "dark"; localStorage.setItem("ita_tone", t); setTone(t); };
+function tab(n){ for (const k of ["write", "quiz", "garden"]){ $(k).hidden = k !== n; document.querySelector("[data-tab=" + k + "]").setAttribute("aria-pressed", k === n); } if (n === "garden") garden(); if (n === "quiz" && !Q) quizTop(); }
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { if (b.dataset.tab === "quiz" && Q && Q.over) Q = null; tab(b.dataset.tab); });
 
-const $ = (id) => document.getElementById(id);
-const themeName = $("themeName"), forbiddenChips = $("forbiddenChips"),
-      requiredChip = $("requiredChip"), themeHint = $("themeHint"),
-      themeSelect = $("themeSelect"), textInput = $("textInput"),
-      charCount = $("charCount"), resultBox = $("resultBox"),
-      recordList = $("recordList");
+// ---------- 花 ----------
+function flower(f){ // 大きさは、よけた雑草の数（2〜4）。前の版の記録は、つぼみ
+  const z = f.w || 0, c = (T.find(x => x.t === f.t) || T[0]).c, n = z ? 5 + (f.id % 4) : 0, R = [0, 0, 11, 15, 20][z] || 9, y = [70, 70, 62, 50, 38][z], lean = (f.id % 9) - 4;
+  let s = '<svg viewBox="0 0 100 120" aria-hidden="true"><path d="M50 116Q' + (50 + lean) + ' 90 50 ' + y + '" stroke="#3d7a35" stroke-width="4" fill="none"/><path d="M50 100q-18-2-22-16q18 0 22 16M50 94q16-3 20-15q-17 1-20 15" fill="#4f9a45"/>';
+  if (!z) return s + '<ellipse cx="50" cy="' + (y - 4) + '" rx="8" ry="12" fill="' + c + '"/></svg>';
+  if (z === 4) for (let i = 0; i < n; i++) s += '<ellipse cx="50" cy="' + (y - R * 1.05) + '" rx="' + R * 0.62 + '" ry="' + R * 0.8 + '" fill="' + c + '" opacity=".45" transform="rotate(' + ((i + 0.5) * 360 / n) + ' 50 ' + y + ')"/>';
+  for (let i = 0; i < n; i++) s += '<ellipse cx="50" cy="' + (y - R * 0.9) + '" rx="' + R * 0.55 + '" ry="' + R * 0.85 + '" fill="' + c + '" stroke="#fff" stroke-width="1" transform="rotate(' + (i * 360 / n) + ' 50 ' + y + ')"/>';
+  return s + '<circle cx="50" cy="' + y + '" r="' + R * 0.5 + '" fill="#ffd95a" stroke="#fff"/></svg>';
+}
+const SIZE = ["つぼみ", "つぼみ", "小さな花", "大きな花", "みごとな花"], KEY = "tanemaki_garden_v2";
+function load(){ try { const g = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(g)) return g; } catch (e) {} // 前の版の記録は、つぼみとして引きつぐ
+  let old = []; try { old = JSON.parse(localStorage.getItem("tanemaki_passes_v1")) || []; } catch (e) {} const seen = {}; return old.filter(o => o && o.theme && !seen[o.theme + o.chars] && (seen[o.theme + o.chars] = 1)).map((o, i) => ({ id: i + 1, t: o.theme, w: 0, x: "", d: String(o.at || "").split(" ")[0] })); }
+let G = load(); const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); return true; } catch (e) { return false; } };
 
-let current = 0;
+// ---------- 書く ----------
+const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % T.length, AT = [10, 20, 40, 60];
+let cur = 0, wild = [], grown = 0, drafts = {};
+T.forEach((t, i) => { const o = el("option", "", t.t); o.value = i; $("pickTheme").append(o); });
+function open(i){
+  drafts[cur] = { text: $("text").value, wild, grown }; cur = i; const d = drafts[i] || { text: "", wild: mix(T[i].weeds), grown: 0 }; wild = d.wild; grown = d.grown; $("text").value = d.text;
+  $("theme").textContent = T[i].t + (i === day() ? "（今日のお題）" : ""); $("must").textContent = T[i].must; $("hint").textContent = T[i].hint; $("hint").hidden = true; $("pickTheme").value = i; $("bloom").hidden = true; $("desk").hidden = false; check();
+}
+const bans = () => T[cur].ng.concat(T[cur].t);
+function check(){
+  const x = $("text").value, n = len(x); let fresh = -1; while (grown < 4 && n >= AT[grown]) fresh = grown++;
+  const chip = (w, k) => el("span", "chip ng" + (has(x, w) ? " hit" : "") + (k ? " new" : ""), w);
+  $("ngs").replaceChildren(...bans().map(w => chip(w))); $("weeds").replaceChildren(...(grown ? wild.slice(0, grown).map((w, i) => chip(w, i === fresh)) : [el("span", "muted", "書き始めると生えてくる")]));
+  $("count").textContent = n; const hit = bans().concat(wild.slice(0, grown)).filter(w => has(x, w)), t = $("tip"); let m = "", c = "bad", ok = false;
+  if (hit.length) m = "「" + hit.join("」「") + "」を言いかえよう"; else if (n < 30){ m = n ? "あと" + (30 - n) + "文字でまける" : ""; c = ""; } else if (!has(x, T[cur].must)) m = "「" + T[cur].must + "」を入れよう"; else if (lazy(x)) m = "同じ言葉のくり返しが多い"; else if (G.some(f => f.x && N1(f.x) === N1(x))) m = "この文は、もう庭にある"; else { ok = true; c = "good"; m = "まける！ 今なら" + SIZE[grown] + (grown < 4 ? "（" + AT[grown] + "文字で次の雑草）" : ""); }
+  t.textContent = m; t.className = c; $("plant").disabled = !ok; return ok;
+}
+$("text").addEventListener("input", e => { if (!e.isComposing) check(); }); $("text").addEventListener("compositionend", () => setTimeout(check, 0));
+$("pickTheme").onchange = () => open(+$("pickTheme").value); $("hintBtn").onclick = () => { $("hint").hidden = !$("hint").hidden; };
+const another = () => { let i = cur; while (i === cur) i = Math.floor(Math.random() * T.length); open(i); }; $("other").onclick = another;
+$("plant").onclick = () => {
+  if (!check()) return; const f = { id: G.reduce((m, q) => Math.max(m, q.id), 0) + 1, t: T[cur].t, w: grown, x: $("text").value.trim(), d: new Date().toLocaleDateString("ja-JP") }; G.push(f); if (G.length > 200) G.shift(); const kept = save();
+  $("text").value = ""; wild = mix(T[cur].weeds); grown = 0; const b = $("bloom"); b.innerHTML = flower(f); b.firstChild.classList.add("new"); b.append(el("h2", "", SIZE[f.w] + "が咲いた！"), el("p", "muted", "お題「" + f.t + "」　雑草を" + f.w + "つよけた　" + len(f.x) + "文字"), el("p", "quote", f.x));
+  if (!kept) b.append(el("p", "muted", "この端末に保存できなかったので、ページを閉じると消えます。")); const r = el("div", "row"), n = el("button", "main", "次のお題へ"), g = el("button", "", "庭を見る"), s = el("button", "", "お題当てにして送る"); [n, g, s].forEach(q => q.type = "button"); n.onclick = another; g.onclick = () => { open(cur); tab("garden"); }; s.onclick = () => share(f, b); r.style.justifyContent = "center"; r.append(n, s, g); b.append(r); $("desk").hidden = true; b.hidden = false; b.scrollIntoView({ block: "nearest" });
+};
 
-function normalize(s){
-  return (s || "").normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+// ---------- 庭 ----------
+function garden(){
+  $("gardenHead").textContent = "庭の花 " + G.length + "本"; $("gardenNote").textContent = G.length ? "押すと、その時の文を読み返せます。この端末の中だけに残ります。" : "まだ花がありません。「書く」で最初の種をまきましょう。"; $("bed").hidden = !G.length; $("read").hidden = true;
+  $("bed").replaceChildren(...G.slice().reverse().map(f => { const b = el("button"); b.type = "button"; b.innerHTML = flower(f); b.append(el("span", "", f.t)); b.setAttribute("aria-label", f.t + "の" + SIZE[f.w]); b.onclick = () => readOne(f); return b; }));
 }
-function charLen(s){ return Array.from(s || "").length; }
-
-function renderTheme(){
-  const t = THEMES[current];
-  themeName.textContent = t.theme;
-  forbiddenChips.innerHTML = "";
-  t.forbidden.forEach(w => {
-    const el = document.createElement("span");
-    el.className = "chip bad"; el.textContent = w;
-    forbiddenChips.appendChild(el);
-  });
-  requiredChip.innerHTML = "";
-  const req = document.createElement("span");
-  req.className = "chip must"; req.textContent = t.required;
-  requiredChip.appendChild(req);
-  themeHint.textContent = "書き方のコツ：" + t.hint;
-  themeSelect.value = String(current);
-  hideResult();
+function readOne(f){
+  const r = $("read"), o = el("div", "row"), del = el("button", "", "この花を消す"); del.type = "button"; r.replaceChildren(el("h2", "", f.t + "（" + SIZE[f.w] + "）"), el("p", "muted", f.d), el("p", "quote", f.x || "前の版の記録なので、文は残っていません。"));
+  if (f.x){ const s = el("button", "main", "お題当てにして送る"); s.type = "button"; s.onclick = () => share(f, r); o.append(s); }
+  del.onclick = () => { if (del.dataset.ok){ G = G.filter(q => q !== f); save(); garden(); } else { del.dataset.ok = 1; del.textContent = "本当に消す（もどせません）"; } }; o.append(del); r.append(o); r.hidden = false; r.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
-function hideResult(){
-  resultBox.className = "result"; resultBox.innerHTML = "";
-}
-function judge(){
-  const t = THEMES[current];
-  const text = textInput.value;
-  const norm = normalize(text);
-  const problems = [];
-  const hits = t.forbidden.filter(w => norm.includes(normalize(w)));
-  if (hits.length) problems.push("使ってはいけない言葉が入っている：" + hits.join("、"));
-  if (!norm.includes(normalize(t.required)))
-    problems.push("必ず入れる言葉「" + t.required + "」が入っていない");
-  const n = charLen(text);
-  if (n < MIN_LEN) problems.push("文字数が足りない（今 " + n + " 文字、" + MIN_LEN + " 文字から）");
-  if (n > MAX_LEN) problems.push("文字数が多い（今 " + n + " 文字、" + MAX_LEN + " 文字まで）");
-
-  resultBox.classList.add("show");
-  if (problems.length === 0){
-    resultBox.classList.add("pass");
-    resultBox.innerHTML = "🌱 <strong>合格。</strong>種がひとつ、まけた。"
-      + "<ul><li>テーマ「" + t.theme + "」／" + n + " 文字</li></ul>";
-    saveRecord(t, n);
-  } else {
-    resultBox.classList.add("fail");
-    resultBox.innerHTML = "<strong>まだ土の中。</strong>直す所はここ："
-      + "<ul>" + problems.map(p => "<li>" + p + "</li>").join("") + "</ul>";
-  }
-}
-function loadRecords(){
-  try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); }
-  catch(e){ return []; }
-}
-function saveRecord(t, n){
-  const recs = loadRecords();
-  recs.unshift({ at:new Date().toLocaleString("ja-JP"), theme:t.theme, chars:n });
-  localStorage.setItem(STORE_KEY, JSON.stringify(recs.slice(0, 20)));
-  renderRecords();
-}
-function renderRecords(){
-  const recs = loadRecords();
-  recordList.innerHTML = "";
-  if (!recs.length){
-    recordList.innerHTML = '<li class="none">まだ無い。最初のひとつをまいてみよう。</li>';
-    return;
-  }
-  recs.forEach(r => {
-    const li = document.createElement("li");
-    li.textContent = r.at + "　テーマ「" + r.theme + "」／" + r.chars + " 文字";
-    recordList.appendChild(li);
-  });
+// 文とお題は、リンクの # の後ろに入る。サーバーには送られない
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))));
+function share(f, box){
+  const u = location.href.split("#")[0] + "#q=" + pack([T.findIndex(t => t.t === f.t), f.x]); let i = box.querySelector("#link"); if (!i){ i = el("input"); i.id = "link"; i.readOnly = true; i.setAttribute("aria-label", "お題当てのリンク"); box.append(i, el("p", "muted", "このリンクを開いた人は、文だけを読んでお題を当てます。文を読まれてよい人にだけ送ってください。")); } i.value = u;
+  if (navigator.share) navigator.share({ title: "種まき お題当て", text: "この文のお題は、なんでしょう？", url: u }).catch(() => {}); else { i.select(); const done = () => { box.lastChild.textContent = "リンクをコピーしました。開いた人は、文だけを読んでお題を当てます。文を読まれてよい人にだけ送ってください。"; }; if (navigator.clipboard) navigator.clipboard.writeText(u).then(done, () => {}); else if (document.execCommand("copy")) done(); }
 }
 
-THEMES.forEach((t, i) => {
-  const opt = document.createElement("option");
-  opt.value = String(i); opt.textContent = t.theme;
-  themeSelect.appendChild(opt);
-});
-themeSelect.addEventListener("change", () => { current = Number(themeSelect.value); renderTheme(); });
-$("dailyBtn").addEventListener("click", () => {
-  current = Math.floor(Date.now() / 86400000) % THEMES.length;
-  renderTheme();
-});
-$("randomBtn").addEventListener("click", () => {
-  let next = current;
-  while (next === current) next = Math.floor(Math.random() * THEMES.length);
-  current = next; renderTheme();
-});
-$("judgeBtn").addEventListener("click", judge);
-$("clearBtn").addEventListener("click", () => {
-  textInput.value = ""; charCount.textContent = "0"; hideResult(); textInput.focus();
-});
-$("copyBtn").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(textInput.value); }
-  catch(e){ textInput.select(); document.execCommand("copy"); }
-});
-textInput.addEventListener("input", () => {
-  charCount.textContent = String(charLen(textInput.value));
-});
-
-current = Math.floor(Date.now() / 86400000) % THEMES.length;
-renderTheme();
-renderRecords();
+// ---------- お題当て ----------
+let Q = null; const best = () => +(localStorage.getItem("tanemaki_quiz") || 0);
+const btn = (t, f, c) => { const b = el("button", c || "", t); b.type = "button"; b.onclick = f; return b; };
+function quizTop(){
+  const r = el("div", "row"); r.append(btn("始める", () => { Q = { list: mix(T.map((t, i) => i)).slice(0, 5).map(i => ({ i, p: T[i].q[Math.floor(Math.random() * T[i].q.length)].split("|") })), n: 0, s: 0 }; ask(); }, "main"));
+  $("quizBox").replaceChildren(el("h2", "", "なんのお題で書いた文？"), el("p", "", "文が1つずつ出てきます。少ない文で当てるほど高い点（3点・2点・1点）。まちがえると0点。5問で15点満点です。"), el("p", "muted", best() ? "最高 " + best() + "点" : "文を書いた人：クロ"), r);
+}
+function parts(x){ // 送られてきた文を、3つまでに分ける
+  const a = (x.match(/[^。！？!?\n]+[。！？!?]*\n*/g) || [x]).map(s => s.trim()).filter(Boolean); if (a.length <= 3) return a.length ? a : [x]; const k = Math.ceil(a.length / 3), o = []; for (let i = 0; i < a.length; i += k) o.push(a.slice(i, i + k).join("")); return o;
+}
+function ask(){
+  const q = Q.list[Q.n], opts = mix([q.i].concat(mix(T.map((t, i) => i).filter(i => i !== q.i)).slice(0, 3))); let k = 1; const box = $("quizBox"), tx = el("div"), ch = el("div"), more = btn("", () => { k++; tx.append(el("p", "", q.p[k - 1])); lab(); }), msg = el("p", "", ""), r = el("div", "row"); tx.id = "quizText"; ch.id = "choices"; msg.setAttribute("role", "status");
+  const val = () => q.p.length < 3 && k === q.p.length && k === 1 ? 3 : 4 - k, lab = () => { more.textContent = "次の文も読む（当てたら" + (3 - k) + "点）"; more.hidden = k >= q.p.length; msg.textContent = "今当てると" + val() + "点"; };
+  tx.append(el("p", "", q.p[0])); r.append(more);
+  opts.forEach(i => ch.append(btn(T[i].t, e => {
+    const ok = i === q.i; if (ok) Q.s += val(); [...ch.children].forEach((b, j) => { b.disabled = true; if (opts[j] === q.i) b.className = "right"; }); if (!ok) e.currentTarget.className = "wrong"; while (k < q.p.length) tx.append(el("p", "muted", q.p[k++]));
+    msg.textContent = ok ? "当たり！ +" + msg.textContent.replace(/\D/g, "") + "点" : "ざんねん。お題は「" + T[q.i].t + "」"; Q.n++; r.replaceChildren(btn(Q.n < Q.list.length ? "次の問題" : Q.guest ? "自分でも遊ぶ" : "結果を見る", () => { if (Q.n < Q.list.length) ask(); else if (Q.guest){ history.replaceState(null, "", location.pathname); Q = null; quizTop(); } else end(); }, "main")); 
+  })));
+  box.replaceChildren(el("h2", "", Q.guest ? "この文のお題は、なんでしょう？" : (Q.n + 1) + "問目 / 5　　" + Q.s + "点"), tx, msg, ch, r); lab(); if (Q.guest) box.append(el("p", "muted", "だれかが送った、お題当ての文です。"));
+}
+function end(){
+  const up = Q.s > best(); if (up) localStorage.setItem("tanemaki_quiz", Q.s); const s = Q.s, r = el("div", "row"); Q.over = true; r.append(btn("もう1回", () => { quizTop(); $("quizBox").querySelector("button").click(); }, "main"), btn("自分でも書いてみる", () => { Q = null; tab("write"); }));
+  $("quizBox").replaceChildren(el("p", "theme", s + "点 / 15点"), el("p", "", s === 15 ? "満点！ 1文だけで全部当てました。" : s >= 10 ? "かなり読めています。" : s >= 5 ? "いい線です。" : "次は、もう1文読んでから当ててみましょう。"), el("p", "muted", up ? "最高点を更新！" : "最高 " + best() + "点"), r);
+}
+function guest(){ // リンクで送られてきた問題
+  const m = location.hash.match(/^#q=([\w-]{4,6000})$/); if (!m) return false; try { const [i, x] = unpack(m[1]); if (!T[i] || typeof x !== "string" || !x.trim() || x.length > 600) return false; Q = { guest: true, list: [{ i, p: parts(x.trim()) }], n: 0, s: 0 }; ask(); tab("quiz"); return true; } catch (e) { return false; }
+}
+window.addEventListener("hashchange", guest);
+wild = mix(T[day()].weeds); cur = day(); open(day()); if (!guest()) tab("write");
 </script>
 </body>
 </html>
