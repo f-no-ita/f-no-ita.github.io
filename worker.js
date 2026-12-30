@@ -3634,13 +3634,15 @@ async function handleHitBlow(request, kv, url, parts) {
     game.player_history.push({ guess: playerGuess, ...playerResult });
     let aiGuessResult = null, nextAiGuess = null;
     if (aiAnswer && aiAnswer.length === HB_DIGITS) {
-      const aiGuess = hbAiGuess(game.ai_history);
+      // 前の手で予告した数字をそのまま使う（予告が無い古いゲームは、その場で決める）
+      const aiGuess = Array.isArray(game.next_ai_guess) ? game.next_ai_guess : hbAiGuess(game.ai_history);
       const aiResult = hbJudge(aiAnswer, aiGuess);
       game.ai_history.push({ guess: aiGuess, hit: aiResult.hit, blow: aiResult.blow });
       aiGuessResult = { guess: aiGuess, ...aiResult };
       if (aiResult.hit < HB_DIGITS && game.turn < HB_MAX_TURNS) {
         nextAiGuess = hbAiGuess(game.ai_history);
       }
+      game.next_ai_guess = nextAiGuess;
     }
     const now = Date.now();
     let playerWon = playerResult.hit === HB_DIGITS;
@@ -3664,6 +3666,7 @@ async function handleHitBlow(request, kv, url, parts) {
     const game = await hbGetGame(kv, parts[1]);
     if (!game) return json({ error: 'game not found' }, 404);
     const pub = { ...game };
+    delete pub.next_ai_guess;
     if (pub.status === 'playing') { delete pub.secret; delete pub.ai_secret; }
     return json(pub);
   }
