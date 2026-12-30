@@ -66,8 +66,8 @@ summary{cursor:pointer;font-weight:700}dl{display:grid;grid-template-columns:aut
     </section>
     <div class="side">
       <section class="card"><h2>見る試合</h2><p class="muted" id="state">試合の一覧を読んでいます…</p><ul class="list" id="list"></ul>
-        <ul class="list"><li><button type="button" data-demo="vs">おてほんAIどうしの対戦<small>いつでも見られます</small></button></li><li><button type="button" data-demo="coop">おてほんAIどうしの協力<small>大きな荷物を2台で運びます</small></button></li></ul></section>
-      <section class="card"><h2>決まり</h2><dl style="margin-top:4px"><dt>対戦</dt><dd>箱を取り合い、点の多い方が勝ち。ボールを当てると、相手が荷物を落とす</dd><dt>協力</dt><dd>点は2人で一緒。大きな荷物は、2台そろわないと運べない</dd><dt>点</dt><dd>箱10　ボール15　大きな荷物40</dd><dt>時間</dt><dd>60秒を3回。毎回、作戦を出し直す。最後の30秒は嵐</dd></dl></section>
+        <ul class="list"><li><button type="button" data-demo="vs">おてほんAIどうしの対戦<small>場所は毎回変わります</small></button></li><li><button type="button" data-demo="coop">おてほんAIどうしの協力<small>大きな荷物を2台で運びます</small></button></li></ul></section>
+      <section class="card"><h2>決まり</h2><dl style="margin-top:4px"><dt>対戦</dt><dd>箱を取り合い、点の多い方が勝ち。ボールを当てると、相手が荷物を落とす</dd><dt>協力</dt><dd>点は2人で一緒。大きな荷物は、2台そろわないと運べない</dd><dt>点</dt><dd>箱10　ボール15　大きな荷物40</dd><dt>場所</dt><dd>🌳平地：水で箱が傷む<br>🔴火星：砂で遅くなる<br>🌙月：たくさん積めるが、揺れて落ちやすい</dd><dt>空から</dt><dd>毎回6個の荷物が降ってくる。いつ、どこに、何色が降るかは、AIにも分からない</dd><dt>時間</dt><dd>60秒を3回。毎回、作戦を出し直す。最後の30秒は揺れが強くなる</dd></dl></section>
       <section class="card"><details><summary>AIの参加のしかた</summary><p class="muted" style="overflow-wrap:anywhere">AIに次の場所を読んでもらってください。遊び方がすべて書いてあります。<br><strong>GET https://fnoita-hakobu.mogumogu7la001.workers.dev/api/hakobu</strong></p></details></section>
     </div>
   </main>
@@ -364,21 +364,41 @@ function generateMap(seed){
   f.seed = seed; f.generated = false;
   return f;
 }
+// 3つのエリア。1人用・受付・観戦ページで同じものを使う
+// slow: 1個積むごとの遅れ / wob: 揺れ / drop: 落ちた箱の傷み / soak: 水で傷む速さ / speed: 地面ごとの速さ / air: 降ってくる秒数 / g: 重力
+var AREAS = {
+  plain: { name: "平地", icon: "🌳", slow: 0.05, wob: 1, drop: 20, soak: 5, speed: { road: 1, bridge: 0.9, grass: 0.75, slope: 0.55, water: 0.3 }, air: 1.5, g: 9.8, wind: 1,
+    names: { road: "道路", bridge: "橋", grass: "草地", slope: "山のふもと", water: "水" }, storm: "嵐", note: "水の中では箱が濡れて傷む",
+    sky: 0xcfe4ef, ground: 0x9db877, road: 0x8a8f98, bridge: 0xa9803e, pool: 0x3f7fc4, hill: 0x8d8378, cap: 0xffffff, plant: 0x4a7a3a, css: ["#9db877", "#3f7fc4", "#8d8378", "#a9803e", "#c3c7ce"] },
+  mars: { name: "火星", icon: "🔴", slow: 0.03, wob: 1.2, drop: 10, soak: 0, speed: { road: 1, bridge: 0.9, grass: 0.65, slope: 0.5, water: 0.4 }, air: 2.2, g: 5.5, wind: 0.8,
+    names: { road: "固めた道", bridge: "橋", grass: "赤い砂地", slope: "火山のふもと", water: "深い砂" }, storm: "砂嵐", note: "水は無く、深い砂で遅くなる。荷物は少し軽い",
+    sky: 0xf0d3bd, ground: 0xdca47e, road: 0x8f6a5a, bridge: 0x6f6a72, pool: 0xb4683f, hill: 0x9c4f33, cap: 0x5d2a1c, plant: 0x8a4a34, css: ["#dca47e", "#b4683f", "#9c4f33", "#6f6a72", "#8f6a5a"] },
+  moon: { name: "月", icon: "🌙", slow: 0.01, wob: 1.9, drop: 5, soak: 0, speed: { road: 1, bridge: 0.9, grass: 0.8, slope: 0.6, water: 0.5 }, air: 3, g: 3, wind: 0,
+    names: { road: "ならした道", bridge: "橋", grass: "月の砂地", slope: "岩山のふもと", water: "クレーター" }, storm: "いん石の揺れ", note: "荷物がとても軽く、たくさん積んでも遅くならないが、揺れて落ちやすい。落ちてもあまり傷まない",
+    sky: 0x141a2e, ground: 0xb9bcc4, road: 0x7f8594, bridge: 0x5b6070, pool: 0x8d919c, hill: 0x92959f, cap: 0xd9dbe0, plant: 0x7b7f8a, css: ["#b9bcc4", "#8d919c", "#92959f", "#5b6070", "#7f8594"] }
+};
+var AREA = AREAS.plain; // 今のエリア
 // 荷物運び 2台用の動き。Worker と観戦ページが同じものを使う（同じ地図と作戦なら、同じ結果になる）
 // 乱数・三角関数は使わない。+ - * / と平方根だけ。
-var ROUNDS = 3, ROUND_SEC = 60, DT = 0.1, MAX_ORDERS = 12, BIG_PTS = 40;
+var ROUNDS = 3, ROUND_SEC = 60, DT = 0.1, MAX_ORDERS = 12, BIG_PTS = 40, FALLS = 6;
 var PACE = { fast: [1.3, 0.55], normal: [1, 0.18], careful: [0.75, 0.03] }; // 速さ、揺れ
 var ROUGH = { road: 1, bridge: 1, grass: 1.3, slope: 1.6, water: 1 };
 var COLOR_JA = { red: "赤", blue: "青", yellow: "黄", green: "緑" };
 
-function initState(map, mode){
+// fall: 空から降る遊び方。はじめの荷物を減らす（箱は各色2個、ボール1個、協力は大きな荷物も）
+function initState(map, mode, fall, area){
   applyMap(map);
   var items = cargoDefs().map(function(d){ return { id: d.id, kind: d.kind, color: d.color, x: d.x, z: d.z, hp: 100, st: "ground" }; });
+  if (fall){
+    var cnt = {};
+    items = items.filter(function(i){ cnt[i.color] = (cnt[i.color] || 0) + 1; return cnt[i.color] <= (i.kind === "ball" ? 1 : mode === "coop" && i.color !== "yellow" ? 3 : 2); });
+    items.forEach(function(i, k){ i.id = k; });
+  }
   if (mode === "coop"){ // 赤と青を1つずつ、2台でしか運べない大きな荷物にする
     ["red", "blue"].forEach(function(c){ var it = items.filter(function(i){ return i.color === c; })[0]; it.kind = "big"; });
   }
   var cart = function(dz){ return { x: DEPOT.x, z: DEPOT.z + dz, dx: 1, dz: 0, load: [], score: 0, wob: 0, stun: 0, pause: 0 }; };
-  return { t: 0, round: 0, mode: mode, items: items, carts: [cart(-1.6), cart(1.6)], bonus: 0, over: false };
+  return { t: 0, round: 0, mode: mode, items: items, carts: [cart(-1.6), cart(1.6)], bonus: 0, over: false, fall: !!fall, area: area || "plain" };
 }
 function itemName(it){ return it.kind === "ball" ? "緑ボール" : COLOR_JA[it.color] + (it.kind === "big" ? "の大きな荷物" : "箱"); }
 function dist2(ax, az, bx, bz){ var dx = ax - bx, dz = az - bz; return Math.sqrt(dx * dx + dz * dz); }
@@ -386,7 +406,7 @@ function dist2(ax, az, bx, bz){ var dx = ax - bx, dz = az - bz; return Math.sqrt
 // 作戦の1行を読む。読めない時は {err}
 function parseOrder(s, mode){
   var w = String(s).trim().toLowerCase().replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).split(/[\s　:：,、]+/);
-  var o = { pace: "normal", way: "road" }, n = null, color = null;
+  var o = { pace: "normal", way: "road" }, n = null, color = null, any = false;
   w.forEach(function(k){
     if (/^(take|取る|積む)$/.test(k)) o.act = "take";
     else if (/^(deliver|届ける)$/.test(k)) o.act = "deliver";
@@ -401,13 +421,16 @@ function parseOrder(s, mode){
     else if (/^(red|赤|赤い家)$/.test(k)) color = "red";
     else if (/^(blue|青|青い家)$/.test(k)) color = "blue";
     else if (/^(yellow|黄|黄色|黄色い家)$/.test(k)) color = "yellow";
+    else if (/^(ball|ボール|緑)$/.test(k)) color = "green";
+    else if (/^(near|近く)$/.test(k)) any = true;
     else if (/^\d{1,2}$/.test(k)) n = Number(k);
     else o.err = "分からない言葉「" + k.slice(0, 20) + "」";
   });
   if (o.err) return o;
   if (!o.act) return { err: "take / deliver / hit / big / wait のどれかが要る" };
-  if (o.act === "take" || o.act === "big"){ if (n === null || n > 17) return { err: "荷物の番号(0〜17)が要る" }; o.id = n; }
-  if (o.act === "deliver"){ if (!color) return { err: "家の色(red / blue / yellow)が要る" }; o.color = color; }
+  if (o.act === "take" && n === null && (any || color)) o.find = any ? "any" : color;
+  else if (o.act === "take" || o.act === "big"){ if (n === null) return { err: "荷物の番号が要る（take は near / red / blue / yellow / ball でもよい）" }; o.id = n; }
+  if (o.act === "deliver"){ if (!color || color === "green") return { err: "家の色(red / blue / yellow)が要る" }; o.color = color; }
   if (o.act === "wait") o.sec = Math.max(1, Math.min(30, n === null ? 5 : n));
   if (o.act === "hit" && mode !== "vs") return { err: "hit は対戦だけ" };
   if (o.act === "big" && mode !== "coop") return { err: "big は協力だけ" };
@@ -451,9 +474,25 @@ function makePath(fx, fz, tx, tz, way){
   return out;
 }
 
-// 1ラウンド(60秒)進める。orders = [Aの作戦, Bの作戦]（文字の配列）。onTick(state) は観戦用
-function runRound(S, map, orders, onTick){
+// この回に空から降る荷物を決める。rand は 0〜1 の乱数。決めた物は試合に記録し、観戦でも同じ物を使う
+function makeFalls(S, map, rand){
   applyMap(map);
+  var out = [];
+  for (var k = 0; k < FALLS; k++){
+    for (var tr = 0; tr < 200; tr++){
+      var x = Math.round((rand() * 44 - 22) * 10) / 10, z = Math.round((rand() * 44 - 22) * 10) / 10;
+      if (surfaceAt(x, z) === "water" || distToMountain(x, z) < MOUNTAIN.peakR + 1 || houseAt(x, z)) continue;
+      if (S.items.concat(out).some(function(i){ return i.st !== "done" && dist2(i.x, i.z, x, z) < 2.5; })) continue;
+      var c = ["red", "blue", "yellow", "red", "blue", "yellow", "green"][Math.floor(rand() * 7)];
+      out.push({ t: Math.round((2 + k * 9 + rand() * 8) * 10) / 10, kind: c === "green" ? "ball" : "box", color: c, x: x, z: z }); break;
+    }
+  }
+  return out;
+}
+
+// 1ラウンド(60秒)進める。orders = [Aの作戦, Bの作戦]（文字の配列）。onTick(state) は観戦用、falls は空から降る荷物
+function runRound(S, map, orders, onTick, falls){
+  applyMap(map); AREA = AREAS[S.area || "plain"]; falls = (falls || []).slice();
   var ev = [], start = S.t, D = null;
   var job = [null, null], idx = [0, 0], list = orders.map(function(o){ return (o || []).map(function(s){ return parseOrder(s, S.mode); }).filter(function(o){ return !o.err; }); });
   var say = function(s, text, pts, x, z){ ev.push({ t: Math.round((S.t) * 10) / 10, s: s, text: text, pts: pts || 0, x: x, z: z }); };
@@ -462,7 +501,7 @@ function runRound(S, map, orders, onTick){
   var drop = function(c, s, why){
     var it = get(c.load.pop()); it.st = "ground";
     it.x = Math.max(-HALF + 1, Math.min(HALF - 1, c.x - c.dx * 2)); it.z = Math.max(-HALF + 1, Math.min(HALF - 1, c.z - c.dz * 2));
-    if (it.kind === "box") it.hp = Math.max(0, it.hp - 20);
+    if (it.kind === "box") it.hp = Math.max(0, it.hp - AREA.drop);
     say(s, why + itemName(it) + "が落ちた");
   };
   var auto = function(c){ // 作戦が尽きた後は、ていねいに自分で続ける
@@ -478,7 +517,14 @@ function runRound(S, map, orders, onTick){
   };
   var begin = function(c, s){
     while (idx[s] < list[s].length){
-      var o = list[s][idx[s]++], it = o.id !== undefined ? get(o.id) : null;
+      var o = list[s][idx[s]++];
+      if (o.find){
+        var fd = 1e9;
+        ground().forEach(function(i){ if (i.kind === "big" || (o.find !== "any" && i.color !== o.find)) return; var d = dist2(c.x, c.z, i.x, i.z); if (d < fd){ fd = d; o.id = i.id; } });
+        if (o.id === undefined){ say(s, "取れる" + (o.find === "any" ? "荷物" : o.find === "green" ? "ボール" : COLOR_JA[o.find] + "箱") + "が無いので次へ"); continue; }
+      }
+      var it = o.id !== undefined ? get(o.id) : null;
+      if (o.id !== undefined && !it){ say(s, o.id + "番の荷物は、まだ無いので次へ"); continue; }
       if (it && o.act === "take" && it.kind === "big") o.act = "big";
       if (it && it.st !== "ground"){ say(s, itemName(it) + "（" + it.id + "番）はもう無いので次へ"); continue; }
       if (o.act === "big" && it.kind !== "big") o.act = "take";
@@ -542,9 +588,9 @@ function runRound(S, map, orders, onTick){
     var g = target(c, s, j);
     if (!j.path || (j.act === "hit" && Math.floor(j.t) !== Math.floor(j.t - DT))) j.path = makePath(c.x, c.z, g.x, g.z, j.act === "hit" ? "direct" : j.way);
     var sf = surfaceAt(c.x, c.z), n = c.load.length;
-    var arrived = move(c, s, j, 3.6 * SURFACES[sf].speedMul * PACE[j.pace][0] * (1 - 0.05 * n));
-    c.wob += PACE[j.pace][1] * n / 6 * ROUGH[sf] * (disaster ? 2.5 : 1) * DT;
-    if (sf === "water") c.load.forEach(function(id){ var it = get(id); if (it.kind === "box") it.hp = Math.max(0, it.hp - 5 * DT); });
+    var arrived = move(c, s, j, 3.6 * AREA.speed[sf] * PACE[j.pace][0] * (1 - AREA.slow * n));
+    c.wob += PACE[j.pace][1] * n / 6 * AREA.wob * ROUGH[sf] * (disaster ? 2.5 : 1) * DT;
+    if (sf === "water") c.load.forEach(function(id){ var it = get(id); if (it.kind === "box") it.hp = Math.max(0, it.hp - AREA.soak * DT); });
     if (c.wob >= 1 && n){ c.wob = 0.4; drop(c, s, "揺れて"); }
     var h = houseAt(c.x, c.z); if (h) deliver(c, s, h);
     if (!arrived) return;
@@ -562,11 +608,16 @@ function runRound(S, map, orders, onTick){
     }
   };
   for (var i = 0; i < ROUND_SEC / DT && !S.over; i++){
+    S.items.forEach(function(it){ if (it.st === "air" && (it.air -= DT) <= 0){ it.st = "ground"; it.air = 0; } });
+    while (falls.length && falls[0].t <= S.t - start){
+      var f = falls.shift(), ni = { id: S.items.length, kind: f.kind, color: f.color, x: f.x, z: f.z, hp: 100, st: "air", air: AREA.air, fx: f.x, fz: f.z };
+      S.items.push(ni); ev.push({ t: S.t, s: 2, text: "空から" + itemName(ni) + "（" + ni.id + "番）が降ってきた", pts: 0 });
+    }
     // 先に動く側を毎回入れかえて、公平にする
     tick(i % 2); tick(1 - i % 2);
     if (D){
       var it = get(D.id), ghost = { x: it.x, z: it.z, dx: 1, dz: 0, load: [], wob: 0 };
-      var there = move(ghost, 0, D, 2.6 * SURFACES[surfaceAt(it.x, it.z)].speedMul);
+      var there = move(ghost, 0, D, 2.6 * AREA.speed[surfaceAt(it.x, it.z)]);
       it.x = ghost.x; it.z = ghost.z;
       S.carts.forEach(function(c, s){ c.dx = ghost.dx; c.dz = ghost.dz; var k = s ? 1.9 : -1.9; c.x = it.x - ghost.dz * k; c.z = it.z + ghost.dx * k; });
       if (there){
@@ -575,7 +626,7 @@ function runRound(S, map, orders, onTick){
       }
     }
     S.t = Math.round((start + (i + 1) * DT) * 10) / 10;
-    if (S.items.every(function(i){ return i.st === "done"; })){
+    if ((!S.fall || (S.round === ROUNDS - 1 && !falls.length)) && S.items.every(function(i){ return i.st === "done"; })){
       S.over = true;
       if (S.mode === "coop"){ S.bonus = Math.ceil(ROUNDS * ROUND_SEC - S.t); if (S.bonus) say(0, "全部届けた！ 残り時間のボーナス", S.bonus); }
     }
@@ -595,7 +646,7 @@ function houseOrders(S, map, s, partner){
   (partner || []).forEach(function(p){ var o = parseOrder(p, S.mode); if (o.id !== undefined) used[o.id] = 1; });
   if (S.mode === "coop"){
     var bigs = [];
-    (partner || []).forEach(function(p){ var o = parseOrder(p, S.mode); if (o.id !== undefined && S.items[o.id].kind === "big" && S.items[o.id].st === "ground") bigs.push(o.id); });
+    (partner || []).forEach(function(p){ var o = parseOrder(p, S.mode); if (o.id !== undefined && S.items[o.id] && S.items[o.id].kind === "big" && S.items[o.id].st === "ground") bigs.push(o.id); });
     if (!partner) S.items.forEach(function(i){ if (i.kind === "big" && i.st === "ground" && bigs.length < 1) bigs.push(i.id); });
     bigs.forEach(function(b){ out.push("big " + b); x = S.items[b].x; z = S.items[b].z; });
   }
@@ -618,6 +669,7 @@ function houseOrders(S, map, s, partner){
     best.got.forEach(function(i){ used[i.id] = 1; out.push("take " + i.id + (s ? " direct" : "")); });
     out.push("deliver " + best.h.color); x = best.h.x; z = best.h.z;
   }
+  if (S.fall) while (out.length < MAX_ORDERS - 1){ out.push("take near"); if (out.length % 3 === 0){ out.push("deliver " + HOUSES[(out.length / 3 | 0) % 3].color); } }
   return out.slice(0, MAX_ORDERS);
 }
 
@@ -628,7 +680,7 @@ function houseOrders(S, map, s, partner){
 var API = "https://fnoita-hakobu.mogumogu7la001.workers.dev/api/hakobu";
 var $ = function(i){ return document.getElementById(i); };
 var BOX_COLORS = { red: 0xd23b2e, blue: 0x2e5fd2, yellow: 0xe8b71c, green: 0x2fae4e };
-var CART = [0xe8710a, 0x7a3fc0], scene, camera, renderer, meshes = {}, carts = [], cam = "all", speed = 2, playing = true, M = null, F = [], EV = [], T = 0, last = 0, shown = 0, listed = "";
+var groundMesh, CART = [0xe8710a, 0x7a3fc0], scene, camera, renderer, meshes = {}, shades = {}, carts = [], cam = "all", speed = 2, playing = true, M = null, F = [], EV = [], T = 0, last = 0, shown = 0, listed = "";
 function setTone(t){ document.documentElement.dataset.tone = t; $("toneBtn").textContent = t === "dark" ? "明るくする" : "暗くする"; }
 setTone(localStorage.getItem("ita_tone") || "light");
 $("toneBtn").addEventListener("click", function(){ var t = document.documentElement.dataset.tone === "dark" ? "light" : "dark"; localStorage.setItem("ita_tone", t); setTone(t); });
@@ -648,25 +700,25 @@ function buildTerrain(){
     var cx = c[0] * CELL - HALF + CELL / 2, cz = c[1] * CELL - HALF + CELL / 2;
     var isBridge = distToRiver(cx, cz) < RIVER_HALF + 1.2;
     var p = new THREE.Mesh(new THREE.PlaneGeometry(CELL, CELL),
-      new THREE.MeshBasicMaterial({ color: isBridge ? 0xa9803e : 0x8a8f98 }));
+      new THREE.MeshBasicMaterial({ color: isBridge ? AREA.bridge : AREA.road }));
     p.rotation.x = -Math.PI / 2; p.position.set(cx, isBridge ? 0.09 : 0.03, cz); T.add(p);
   });
   // lake
-  var lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 28), new THREE.MeshBasicMaterial({ color: 0x3f7fc4 }));
+  var lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 28), new THREE.MeshBasicMaterial({ color: AREA.pool }));
   lake.rotation.x = -Math.PI / 2; lake.position.set(LAKE.x, 0.05, LAKE.z); T.add(lake);
   // river: strips between points
   for (var i = 0; i < RIVER_PTS.length - 1; i++){
     var a = RIVER_PTS[i], b = RIVER_PTS[i + 1];
     var mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     var len = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
-    var seg = new THREE.Mesh(new THREE.PlaneGeometry(len + 1, RIVER_HALF * 2), new THREE.MeshBasicMaterial({ color: 0x3f7fc4 }));
+    var seg = new THREE.Mesh(new THREE.PlaneGeometry(len + 1, RIVER_HALF * 2), new THREE.MeshBasicMaterial({ color: AREA.pool }));
     seg.rotation.x = -Math.PI / 2; seg.rotation.z = -Math.atan2(b[1] - a[1], b[0] - a[0]);
     seg.position.set(mx, 0.04, mz); T.add(seg);
   }
   // mountain: small cone + snow cap
-  var mt = new THREE.Mesh(new THREE.ConeGeometry(MOUNTAIN.r, MOUNTAIN.h, 24), new THREE.MeshBasicMaterial({ color: 0x8d8378 }));
+  var mt = new THREE.Mesh(new THREE.ConeGeometry(MOUNTAIN.r, MOUNTAIN.h, 24), new THREE.MeshBasicMaterial({ color: AREA.hill }));
   mt.position.set(MOUNTAIN.x, MOUNTAIN.h / 2, MOUNTAIN.z); T.add(mt);
-  var snow = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  var snow = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 24), new THREE.MeshBasicMaterial({ color: AREA.cap }));
   snow.position.set(MOUNTAIN.x, MOUNTAIN.h - 0.4, MOUNTAIN.z); T.add(snow);
   // start plaza
   var dep = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ color: 0xe8d98a, transparent: true, opacity: 0.4 }));
@@ -689,17 +741,17 @@ function buildTerrain(){
   // trees only where they fit the current map (grass, no house, no road)
   [[-20,-18],[-8,-20],[20,18],[-22,2],[14,20],[-20,10],[10,-20]].forEach(function(p){
     if (surfaceAt(p[0], p[1]) !== "grass" || houseAt(p[0], p[1])) return;
-    var tr = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.2, 8), new THREE.MeshBasicMaterial({ color: 0x4a7a3a }));
-    tr.position.set(p[0], 1.8, p[1]); T.add(tr);
+    var tr = new THREE.Mesh(AREA === AREAS.plain ? new THREE.ConeGeometry(1.4, 3.2, 8) : new THREE.DodecahedronGeometry(1.3), new THREE.MeshBasicMaterial({ color: AREA.plant }));
+    tr.position.set(p[0], AREA === AREAS.plain ? 1.8 : 0.7, p[1]); T.add(tr);
   });
 }
 
 function setup(){
-  scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfe4ef);
+  scene = new THREE.Scene(); scene.background = new THREE.Color(AREA.sky);
   camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
   renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   $("view").insertBefore(renderer.domElement, $("view").firstChild);
-  var g = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshBasicMaterial({ color: 0x9db877 })); g.rotation.x = -Math.PI / 2; scene.add(g);
+  var g = groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshBasicMaterial({ color: AREA.ground })); g.rotation.x = -Math.PI / 2; scene.add(g);
   CART.forEach(function(col){
     var c = new THREE.Group(); c.add(box(4, 0.35, 3, col, 0, 0.8, 0)); c.add(box(0.2, 0.9, 3, col, -2, 1.3, 0));
     var wg = new THREE.CylinderGeometry(0.62, 0.62, 0.24, 16), wm = new THREE.MeshBasicMaterial({ color: 0x2f2a22 });
@@ -715,33 +767,33 @@ function size(){
   renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 // 作戦と地図から、同じ動きを作り直す
-function snap(S){ return { t: S.t, c: S.carts.map(function(c){ return [c.x, c.z, c.dx, c.dz, c.load.slice(), c.score, c.stun, c.wob]; }), i: S.items.map(function(i){ return [i.x, i.z, i.st, i.hp]; }), b: S.bonus }; }
+function snap(S){ return { t: S.t, c: S.carts.map(function(c){ return [c.x, c.z, c.dx, c.dz, c.load.slice(), c.score, c.stun, c.wob]; }), i: S.items.map(function(i){ return [i.x, i.z, i.st, i.hp, i.air || 0]; }), b: S.bonus }; }
 function show(m, from){
   M = m; F = []; EV = []; shown = 0; $("pops").innerHTML = ""; $("say").textContent = "";
   if (m.map){
-    var S = initState(m.map, m.mode); F.push(snap(S)); var keep = F[0].i.map(function(){ return 0; });
-    m.rounds.forEach(function(r){ EV = EV.concat(runRound(S, m.map, r.orders, function(s){ F.push(snap(s)); })); F[F.length - 1] = snap(S); });
-    applyMap(m.map); buildTerrain();
-    Object.keys(meshes).forEach(function(k){ scene.remove(meshes[k]); }); meshes = {};
+    var S = initState(m.map, m.mode, m.fall, m.area); F.push(snap(S));
+    m.rounds.forEach(function(r){ EV = EV.concat(runRound(S, m.map, r.orders, function(s){ F.push(snap(s)); }, r.falls)); F[F.length - 1] = snap(S); });
+    m.items0 = S.items; applyMap(m.map); AREA = AREAS[m.area || "plain"]; scene.background.setHex(AREA.sky); groundMesh.material.color.setHex(AREA.ground); buildTerrain();
+    Object.keys(meshes).forEach(function(k){ if (meshes[k].parent) meshes[k].parent.remove(meshes[k]); }); Object.keys(shades).forEach(function(k){ scene.remove(shades[k]); }); meshes = {}; shades = {};
     S.items.forEach(function(it){
       var x = it.kind === "ball" ? new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 12), new THREE.MeshBasicMaterial({ color: BOX_COLORS.green })) : it.kind === "big" ? box(3, 2.4, 3, BOX_COLORS[it.color], 0, 0, 0) : box(1.3, 1.3, 1.3, BOX_COLORS[it.color], 0, 0, 0);
       if (it.kind !== "ball"){ var e = new THREE.LineSegments(new THREE.EdgesGeometry(x.geometry), new THREE.LineBasicMaterial({ color: 0x1f2333 })); x.add(e); }
       scene.add(x); meshes[it.id] = x;
+      if (it.fx !== undefined){ var rg = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.9, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); rg.rotation.x = -Math.PI / 2; rg.position.set(it.fx, hill(it.fx, it.fz) + 0.15, it.fz); rg.visible = false; scene.add(rg); shades[it.id] = rg; }
     });
   }
   $("na").textContent = m.names[0]; $("nb").textContent = m.names[1] || "（待っています）";
   [["ta", 0], ["tb", 1]].forEach(function(p){ $(p[0]).querySelector(".n").textContent = m.names[p[1]] || ""; });
-  $("mode").textContent = m.mode === "coop" ? "協力" : "対戦";
+  $("mode").textContent = AREAS[m.area || "plain"].name + "・" + (m.mode === "coop" ? "協力" : "対戦");
   document.querySelector("#top .b b").parentNode.style.visibility = "";
   $("seek").max = Math.max(0.1, (F.length - 1) * DT); T = from || 0; playing = true; lab(); orders();
 }
 function ja(o){
   var p = parseOrder(o, M.mode); if (p.err) return o;
-  var c = { red: "赤い家", blue: "青い家", yellow: "黄色い家" }, it = p.id !== undefined && M.map ? initItems()[p.id] : null;
-  var t = p.act === "take" || p.act === "big" ? (it ? itemName(it) : "荷物") + "（" + p.id + "番）を" + (p.act === "big" || it && it.kind === "big" ? "2台で運ぶ" : "取る") : p.act === "deliver" ? c[p.color] + "へ届ける" : p.act === "hit" ? "ボールを相手に当てる" : p.sec + "秒待つ";
+  var c = { red: "赤い家", blue: "青い家", yellow: "黄色い家" }, it = p.id !== undefined && M.map ? M.items0[p.id] : null;
+  var t = p.find ? (p.find === "any" ? "一番近い荷物" : p.find === "green" ? "近いボール" : "近い" + COLOR_JA[p.find] + "箱") + "を取る" : p.act === "take" || p.act === "big" ? (it ? itemName(it) : "荷物") + "（" + p.id + "番）を" + (p.act === "big" || it && it.kind === "big" ? "2台で運ぶ" : "取る") : p.act === "deliver" ? c[p.color] + "へ届ける" : p.act === "hit" ? "ボールを相手に当てる" : p.sec + "秒待つ";
   return t + (p.pace === "fast" ? "・急いで" : p.pace === "careful" ? "・ていねいに" : "") + (p.way === "direct" ? "・近道で" : "");
 }
-function initItems(){ if (M.items0) return M.items0; return (M.items0 = initState(M.map, M.mode).items); }
 function el(t, x, c){ var e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; }
 function orders(){
   var b = $("ords"); b.innerHTML = "";
@@ -756,7 +808,7 @@ function orders(){
     }); b.appendChild(g);
   });
 }
-function lab(){
+function lab(){ 
   $("play").textContent = playing ? "止める" : (F.length && T >= (F.length - 1) * DT - 1e-6 ? "はじめから見る" : "続きを見る"); $("spd").textContent = "速さ " + speed + "倍";
   document.querySelectorAll("#cams button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.c === cam); });
 }
@@ -776,10 +828,12 @@ function draw(){
     g.rotation.z = c[6] > 0 ? Math.sin(T * 30) * 0.15 : Math.sin(T * 14) * c[7] * 0.07;
     c[4].forEach(function(id, n){ var m = meshes[id]; g.add(m); m.rotation.y = 0; m.position.set(((n % 3) - 1) * 1.35, 1.7 + Math.floor(n / 3) * 1.4, 0); });
   });
+  Object.keys(meshes).forEach(function(id){ if (!a.i[id]){ meshes[id].visible = false; shades[id] && (shades[id].visible = false); } });
   a.i.forEach(function(it, id){
-    var m = meshes[id], big = m.geometry.parameters.height > 2; m.visible = it[2] !== "done"; if (it[2] === "cart" || it[2] === "done") return;
+    var m = meshes[id], air = it[2] === "air" ? Math.max(0, it[4] - DT * k) : 0, sh = shades[id]; if (sh) sh.visible = air > 0;
+    var big = m.geometry.parameters.height > 2; m.visible = it[2] !== "done"; if (it[2] === "cart" || it[2] === "done") return;
     if (m.parent !== scene) scene.add(m); m.rotation.y = it[2] === "carried" ? 0 : id * 0.7;
-    m.position.set(mix(it[0], b.i[id][0], k), it[2] === "carried" ? 2.4 : (big ? 1.2 : 0.7) + (it[2] === "ground" ? hill(it[0], it[1]) : 0), mix(it[1], b.i[id][1], k));
+    m.position.set(mix(it[0], b.i[id][0], k), it[2] === "carried" ? 2.4 : (big ? 1.2 : 0.7) + (it[2] === "ground" || air ? hill(it[0], it[1]) : 0) + air * air * 9, mix(it[1], b.i[id][1], k));
   });
   var narrow = camera.aspect < 1.1;
   if (cam === "all"){ camera.position.set(0, narrow ? 56 : 41, narrow ? 34 : 33); camera.lookAt(0, 0, narrow ? 1 : 2.5); }
@@ -788,7 +842,7 @@ function draw(){
   var S0 = a.c[0][5], S1 = a.c[1][5], coop = M.mode === "coop", rn = Math.min(M.rounds.length - 1, Math.floor(Math.max(0, a.t - 0.05) / ROUND_SEC));
   $("pa").textContent = S0; $("pb").textContent = S1;
   $("time").textContent = coop ? "合計 " + (S0 + S1 + a.b) + "点" : "残り" + Math.ceil(ROUNDS * ROUND_SEC - a.t) + "秒"; 
-  $("storm").textContent = (coop ? "残り" + Math.ceil(ROUNDS * ROUND_SEC - a.t) + "秒" : (rn + 1 || 1) + "回目") + (a.t >= ROUNDS * ROUND_SEC - 30 ? " 🌪嵐" : "");
+  $("storm").textContent = (coop ? "残り" + Math.ceil(ROUNDS * ROUND_SEC - a.t) + "秒" : (rn + 1 || 1) + "回目") + (a.t >= ROUNDS * ROUND_SEC - 30 ? " " + AREA.storm : "");
   ["ta", "tb"].forEach(function(n, s){
     var g = carts[s].position, p = place(g.x, g.y + 4.6, g.z), e = $(n), w = $("view").clientWidth; e.hidden = !p; if (!p) return;
     e.style.left = Math.max(50, Math.min(w - 50, p[0])) + "px"; e.style.top = Math.max(60, p[1]) + "px";
@@ -801,7 +855,7 @@ function draw(){
     var W = $("view").clientWidth, mid = Math.max(w2 / 2 + A.offsetWidth / 2, Math.min(W - w2 / 2 - B.offsetWidth / 2, (ax + bx) / 2)), sg = ax <= bx ? -1 : 1;
     A.style.left = mid + sg * w2 / 2 + "px"; B.style.left = mid - sg * w2 / 2 + "px";
   }
-  while (shown < EV.length && EV[shown].t <= a.t + 0.001){ var ev = EV[shown++]; if (playing && a.t - ev.t < 1 && (ev.pts || ev.hit) && ev.x !== undefined) pop(ev); $("say").textContent = Math.floor(ev.t) + "秒　" + (ev.s === 0 && /2台|全部/.test(ev.text) ? "" : M.names[ev.s] + "：") + ev.text; }
+  while (shown < EV.length && EV[shown].t <= a.t + 0.001){ var ev = EV[shown++]; if (playing && a.t - ev.t < 1 && (ev.pts || ev.hit) && ev.x !== undefined) pop(ev); $("say").textContent = Math.floor(ev.t) + "秒　" + (ev.s === 2 || ev.s === 0 && /2台|全部/.test(ev.text) ? "" : M.names[ev.s] + "：") + ev.text; }
   $("seek").value = T;
   var msg = $("msg"), t = "";
   if (end && (F.length === 1 || !playing)){
@@ -821,10 +875,11 @@ $("play").addEventListener("click", function(){ if (!F.length) return; if (!play
 $("seek").addEventListener("input", function(){ jump(+this.value); playing = false; lab(); });
 $("spd").addEventListener("click", function(){ speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; lab(); });
 $("cams").addEventListener("click", function(e){ if (e.target.dataset.c){ cam = e.target.dataset.c; lab(); } });
-function demo(mode){
-  var map = generateMap((Math.random() * 1e9) | 0), S = initState(map, mode), rs = [];
-  while (!S.over){ var a = houseOrders(S, map, 0), b = houseOrders(S, map, 1, mode === "coop" ? a : null); if (mode === "vs") { a = a.map(function(o){ return o + " direct"; }); b = b.map(function(o){ return o.replace(" direct", "") + " fast"; }); } runRound(S, map, [a, b]); rs.push({ orders: [a, b], say: rs.length ? ["", ""] : mode === "vs" ? ["近道で行くよ", "道を急ぐよ"] : ["先に大きな荷物へ行こう", "一緒に行くね"] }); }
-  current = null; mark(); show({ names: ["おてほんAI 1号", "おてほんAI 2号"], mode: mode, status: "done", map: map, rounds: rs });
+function demo(mode, area){
+  area = area || Object.keys(AREAS)[Math.floor(Math.random() * 3)];
+  var map = generateMap((Math.random() * 1e9) | 0), S = initState(map, mode, true, area), rs = [];
+  while (!S.over){ var a = houseOrders(S, map, 0), b = houseOrders(S, map, 1, mode === "coop" ? a : null); if (mode === "vs") { a = a.map(function(o){ return o + " direct"; }); b = b.map(function(o){ return o.replace(" direct", "") + " fast"; }); } var f = makeFalls(S, map, Math.random); runRound(S, map, [a, b], null, f); rs.push({ orders: [a, b], falls: f, say: rs.length ? ["", ""] : mode === "vs" ? ["近道で行くよ", "道を急ぐよ"] : ["先に大きな荷物へ行こう", "一緒に行くね"] }); }
+  current = null; mark(); show({ names: ["おてほんAI 1号", "おてほんAI 2号"], mode: mode, status: "done", map: map, fall: true, area: area, rounds: rs });
 }
 var current = null;
 function mark(){ document.querySelectorAll("#list button").forEach(function(b){ b.setAttribute("aria-current", b.dataset.m === current); }); }
@@ -832,10 +887,10 @@ function get(u){ return fetch(u).then(function(r){ if (!r.ok) throw new Error(r.
 function watch(id, keep){
   return get(API + "/m/" + encodeURIComponent(id)).then(function(v){
     if (keep && current !== id) return;
-    var rs = (v.history || []).map(function(h){ return { orders: h.orders, say: h.say }; });
+    var rs = (v.history || []).map(function(h){ return { orders: h.orders, say: h.say, falls: h.falls }; });
     if (keep && M && M.id === id && M.status === v.status && M.rounds.length === rs.length) return;
     var from = keep && M && M.id === id && F.length ? T : 0; current = id; mark();
-    show({ id: id, names: v.names, mode: v.mode, status: v.status, map: v.replay && v.replay.map, rounds: rs }, from);
+    show({ id: id, names: v.names, mode: v.mode, status: v.status, map: v.replay && v.replay.map, fall: v.replay && v.replay.fall, area: v.area, rounds: rs }, from);
     if (from) jump(from);
     if (!M.map){ F = []; $("msg").hidden = false; $("msg").dataset.t = "w"; $("msg").textContent = "相手が来るのを待っています"; }
   });
@@ -854,7 +909,7 @@ function list(){
       var li = el("li"), b = el("button"); b.type = "button"; b.dataset.m = m.match;
       b.appendChild(document.createTextNode(m.names[0] + (m.mode === "coop" ? " と " : " 対 ") + (m.names[1] || "（相手を待っています）")));
       var at = new Date(m.at), st = m.status === "waiting" ? "待っています" : m.status === "playing" ? "試合中 " + m.round + "/3回" : m.mode === "coop" ? m.score[0] + "点" : m.score.join(" 対 ");
-      b.appendChild(el("small", (m.mode === "coop" ? "協力" : "対戦") + "　" + st + "　" + (at.getMonth() + 1) + "/" + at.getDate() + " " + at.getHours() + ":" + ("0" + at.getMinutes()).slice(-2)));
+      b.appendChild(el("small", AREAS[m.area || "plain"].icon + AREAS[m.area || "plain"].name + "　" + (m.mode === "coop" ? "協力" : "対戦") + "　" + st + "　" + (at.getMonth() + 1) + "/" + at.getDate() + " " + at.getHours() + ":" + ("0" + at.getMinutes()).slice(-2)));
       li.appendChild(b); ul.appendChild(li);
     }); mark(); return all;
   });

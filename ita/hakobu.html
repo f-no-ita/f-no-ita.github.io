@@ -34,6 +34,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items
 #pop{bottom:9%;color:#1d6b3c}#pop.show{opacity:1;animation:pop .35s ease-out}#pop b{display:block;font-size:clamp(34px,6vw,58px)}#pop span{font-size:18px;color:#1f2333}
 @keyframes pop{from{transform:scale(.5)}70%{transform:scale(1.12)}to{transform:none}}
 #cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center;background:rgba(20,24,34,.5)}
+#areas{display:flex;gap:8px}#cover #areas button{background:#fff;color:#1f2333;font-weight:700;white-space:nowrap;border:3px solid #fff;padding:6px 12px}#cover #areas button[aria-pressed=true]{background:#ffe08a;border-color:#b45309}
 #cover[hidden]{display:none}#cover button{color:#fff;background:#3d3f9f;border-color:#fff}
 .result{display:none;background:#fff;color:#1f2333;border-radius:8px;padding:10px 16px;font-size:16px;line-height:1.6}.result.show{display:block}.result strong{font-size:20px}
 #touch{display:none;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
@@ -70,7 +71,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:16px}dt{fo
         </div>
         <div id="banner" role="status"></div>
         <div id="pop" role="status"></div>
-        <div id="cover"><div class="result" id="result"></div><button type="button" class="primary" id="startBtn">スタート</button></div>
+        <div id="cover"><div class="result" id="result"></div><div id="areas" role="group" aria-label="場所"><button type="button" data-a="plain">🌳 平地</button><button type="button" data-a="mars">🔴 火星</button><button type="button" data-a="moon">🌙 月</button></div><button type="button" class="primary" id="startBtn">スタート</button></div>
       </div>
       <div id="touch">
         <button type="button" data-k="left" aria-label="左に曲がる">◀</button><button type="button" data-k="right" aria-label="右に曲がる">▶</button><button type="button" data-k="down">さがる</button><button type="button" data-k="up" class="wide">▲ 押す</button>
@@ -81,7 +82,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:16px}dt{fo
       <p>積み荷 <strong id="load">0</strong>/6個　手に <strong id="held">なし</strong></p>
       <p>地面 <strong id="surface">-</strong>　風 <span id="windArrow">➤</span> <strong id="windText">-</strong></p>
       <p>🔴<span id="cntRed">0</span>/5　🔵<span id="cntBlue">0</span>/5　🟡<span id="cntYellow">0</span>/5　🟢<span id="cntBall">0</span>/3</p>
-      <p id="best" class="muted"></p>
+      <p id="areaNote" class="muted"></p><p id="best" class="muted"></p>
       <div class="row"><button type="button" id="newBtn">最初から</button><button type="button" id="camBtn">真上から見る</button><button type="button" id="botBtn">AIのお手本を見る</button></div>
     </section>
     <section class="card">
@@ -94,7 +95,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:16px}dt{fo
       <details open><summary>これまでの記録</summary><ul id="log"></ul></details>
     </section>
     <section class="card">
-      <details><summary>くわしい決まり</summary><p class="muted">道路は速いが滑ります。草地と山のふもとは遅く、水の中はとても遅いうえ、箱が濡れて傷みます。揺れがいっぱいになると、一番上の荷物が落ちます。残り30秒になると、台風か地震が来ます。地図は毎回変わります。</p>
+      <details><summary>くわしい決まり</summary><p class="muted">火星と月は重力が弱く、投げた荷物が遠くへ飛びます。月には風がありません。</p><p class="muted">道路は速いが滑ります。草地と山のふもとは遅く、水の中はとても遅いうえ、箱が濡れて傷みます。揺れがいっぱいになると、一番上の荷物が落ちます。残り30秒になると、台風か地震が来ます。地図は毎回変わります。</p>
       <div class="row"><button type="button" id="recBtn">記録を保存する</button></div></details>
     </section>
   </main>
@@ -399,6 +400,20 @@ if (typeof module !== "undefined" && module.exports){
     get ROAD_CELLS(){ return ROAD_CELLS; }, get DEPOT(){ return DEPOT; }, get GOAL(){ return GOAL; }, get RIVER_PTS(){ return RIVER_PTS; } };
 }
 
+// 3つのエリア。1人用・受付・観戦ページで同じものを使う
+// slow: 1個積むごとの遅れ / wob: 揺れ / drop: 落ちた箱の傷み / soak: 水で傷む速さ / speed: 地面ごとの速さ / air: 降ってくる秒数 / g: 重力
+var AREAS = {
+  plain: { name: "平地", icon: "🌳", slow: 0.05, wob: 1, drop: 20, soak: 5, speed: { road: 1, bridge: 0.9, grass: 0.75, slope: 0.55, water: 0.3 }, air: 1.5, g: 9.8, wind: 1,
+    names: { road: "道路", bridge: "橋", grass: "草地", slope: "山のふもと", water: "水" }, storm: "嵐", note: "水の中では箱が濡れて傷む",
+    sky: 0xcfe4ef, ground: 0x9db877, road: 0x8a8f98, bridge: 0xa9803e, pool: 0x3f7fc4, hill: 0x8d8378, cap: 0xffffff, plant: 0x4a7a3a, css: ["#9db877", "#3f7fc4", "#8d8378", "#a9803e", "#c3c7ce"] },
+  mars: { name: "火星", icon: "🔴", slow: 0.03, wob: 1.2, drop: 10, soak: 0, speed: { road: 1, bridge: 0.9, grass: 0.65, slope: 0.5, water: 0.4 }, air: 2.2, g: 5.5, wind: 0.8,
+    names: { road: "固めた道", bridge: "橋", grass: "赤い砂地", slope: "火山のふもと", water: "深い砂" }, storm: "砂嵐", note: "水は無く、深い砂で遅くなる。荷物は少し軽い",
+    sky: 0xf0d3bd, ground: 0xdca47e, road: 0x8f6a5a, bridge: 0x6f6a72, pool: 0xb4683f, hill: 0x9c4f33, cap: 0x5d2a1c, plant: 0x8a4a34, css: ["#dca47e", "#b4683f", "#9c4f33", "#6f6a72", "#8f6a5a"] },
+  moon: { name: "月", icon: "🌙", slow: 0.01, wob: 1.9, drop: 5, soak: 0, speed: { road: 1, bridge: 0.9, grass: 0.8, slope: 0.6, water: 0.5 }, air: 3, g: 3, wind: 0,
+    names: { road: "ならした道", bridge: "橋", grass: "月の砂地", slope: "岩山のふもと", water: "クレーター" }, storm: "いん石の揺れ", note: "荷物がとても軽く、たくさん積んでも遅くならないが、揺れて落ちやすい。落ちてもあまり傷まない",
+    sky: 0x141a2e, ground: 0xb9bcc4, road: 0x7f8594, bridge: 0x5b6070, pool: 0x8d919c, hill: 0x92959f, cap: 0xd9dbe0, plant: 0x7b7f8a, css: ["#b9bcc4", "#8d919c", "#92959f", "#5b6070", "#7f8594"] }
+};
+var AREA = AREAS.plain; // 今のエリア
 </script>
 
 <script>
@@ -448,15 +463,15 @@ function moveBurst(dt){
 function drawMap(){
   var c = $("map"), q = c.getContext("2d"), k = c.width / (HALF * 2);
   var X = function(v){ return (v + HALF) * k; };
-  q.fillStyle = "#9db877"; q.fillRect(0, 0, c.width, c.height);
-  q.strokeStyle = q.fillStyle = "#3f7fc4"; q.lineWidth = RIVER_HALF * 2 * k; q.lineJoin = "round";
+  q.fillStyle = AREA.css[0]; q.fillRect(0, 0, c.width, c.height);
+  q.strokeStyle = q.fillStyle = AREA.css[1]; q.lineWidth = RIVER_HALF * 2 * k; q.lineJoin = "round";
   q.beginPath(); RIVER_PTS.forEach(function(p, i){ q[i ? "lineTo" : "moveTo"](X(p[0]), X(p[1])); }); q.stroke();
   var dot = function(x, z, rad){ q.beginPath(); q.arc(X(x), X(z), rad * k, 0, 7); q.fill(); };
   dot(LAKE.x, LAKE.z, LAKE.r);
-  q.fillStyle = "#8d8378"; dot(MOUNTAIN.x, MOUNTAIN.z, MOUNTAIN.r * 0.8);
+  q.fillStyle = AREA.css[2]; dot(MOUNTAIN.x, MOUNTAIN.z, MOUNTAIN.r * 0.8);
   ROAD_CELLS.forEach(function(rc){
     var o = cellCenter(rc);
-    q.fillStyle = distToRiver(o.x, o.z) < RIVER_HALF + 1.2 ? "#a9803e" : "#c3c7ce";
+    q.fillStyle = distToRiver(o.x, o.z) < RIVER_HALF + 1.2 ? AREA.css[3] : AREA.css[4];
     q.fillRect(X(o.x - CELL / 2), X(o.z - CELL / 2), CELL * k + 1, CELL * k + 1);
   });
   HOUSES.forEach(function(h){
@@ -475,6 +490,7 @@ function drawMap(){
   q.beginPath(); q.moveTo(19, 0); q.lineTo(-13, 13); q.lineTo(-6, 0); q.lineTo(-13, -13); q.closePath(); q.stroke(); q.fill(); q.restore();
 }
 function setCover(on, text){ $("cover").hidden = !on; if (text) els.startBtn.textContent = text; }
+var groundMesh, area = localStorage.getItem("hakobu_area"); if (!AREAS[area]) area = "plain"; AREA = AREAS[area];
 var S = null, scene, camera, renderer, cartGroup, wheelL, wheelR;
 var itemMeshes = {}, camMode = "back", keys = {}, bot = null, lastTs = 0;
 var events = [];
@@ -488,13 +504,18 @@ function showBanner(t){
 }
 function fmt(n){ return Math.round(n * 10) / 10; }
 
+function setArea(a){ area = a; AREA = AREAS[a]; localStorage.setItem("hakobu_area", a); newGame(); }
+$("areas").addEventListener("click", function(e){ if (e.target.dataset.a) setArea(e.target.dataset.a); });
 function newGame(){
+  if (scene){ scene.background.setHex(AREA.sky); groundMesh.material.color.setHex(AREA.ground); }
+  $("areas").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.a === area); });
+  $("areaNote").textContent = AREA.name + "：" + AREA.note + "。";
   var gm = generateMap((Math.random() * 1000000000) | 0);
   applyMap(gm);
   if (scene) buildTerrain();
   S = { x: DEPOT.x, z: DEPOT.z - 2.5, h: 0, vx: 0, vz: 0, wobble: 0, seed: gm.seed, generatedMap: gm.generated, camSnap: true,
     load: [], held: null, delivered: 0, deliveredBy: { red: 0, blue: 0, yellow: 0, ball: 0 }, inHouse: null, score: 0, elapsed: 0, running: false, over: false,
-    windBase: { dir: Math.random() * Math.PI * 2, speed: 1.5 + Math.random() * 1.5 }, botMode: false,
+    windBase: { dir: Math.random() * Math.PI * 2, speed: (1.5 + Math.random() * 1.5) * AREA.wind }, botMode: false,
     disaster: null, teased: false, quakeNext: 0, quakeAmp: 0 };
   S.items = cargoDefs().map(function(d){
     return { id: d.id, kind: d.kind, color: d.color, hp: d.hp, state: "ground",
@@ -508,10 +529,10 @@ function newGame(){
   addLog("箱18個がマップに散らばっている。色の合う家へ届けよう。ボールはどこの家でもOK。台車は6個まで。");
   updatePanel();
 }
-function loadBest(){ try { var v = localStorage.getItem("hakobu_best"); return v ? Number(v) : null; } catch(e){ return null; } }
-function saveBest(){ try { var b = loadBest(); if (b === null || S.score > b) localStorage.setItem("hakobu_best", String(S.score)); } catch(e){} }
+function loadBest(){ try { var v = localStorage.getItem((area === "plain" ? "hakobu_best" : "hakobu_best_" + area)); return v ? Number(v) : null; } catch(e){ return null; } }
+function saveBest(){ try { var b = loadBest(); if (b === null || S.score > b) localStorage.setItem((area === "plain" ? "hakobu_best" : "hakobu_best_" + area), String(S.score)); } catch(e){} }
 
-function surfaceInfo(){ var k = surfaceAt(S.x, S.z); return { key: k, friction: SURFACES[k].friction, speedMul: SURFACES[k].speedMul, name: SURFACES[k].name }; }
+function surfaceInfo(){ var k = surfaceAt(S.x, S.z); return { key: k, friction: SURFACES[k].friction, speedMul: AREA.speed[k], name: AREA.names[k] }; }
 
 function step(dt){
   if (!S) return;
@@ -521,15 +542,15 @@ function step(dt){
   var remain = TIME_LIMIT - S.elapsed;
   if (!S.teased && remain <= 45 && remain > 30){ S.teased = true; addLog("……なにか近づいてくる気配がする。"); }
   if (!S.disaster && remain <= 30 && remain > 0){
-    S.disaster = Math.random() < 0.5 ? "typhoon" : "quake";
+    S.disaster = area === "moon" ? "quake" : area === "mars" || Math.random() < 0.5 ? "typhoon" : "quake";
     if (S.disaster === "typhoon"){
       S.windBase.speed = 4.3;
-      showBanner("🌪 台風が来た！");
-      addLog("台風接近！ 風が一気に強くなった。積み荷に注意。");
+      showBanner(area === "mars" ? "🌪 砂嵐が来た！" : "🌪 台風が来た！");
+      addLog((area === "mars" ? "砂嵐" : "台風") + "接近！ 風が一気に強くなった。積み荷に注意。");
     } else {
       S.quakeNext = S.elapsed + 0.8;
-      showBanner("⚠️ 地震発生！");
-      addLog("地震だ！ 揺れで荷物が落ちやすくなる。");
+      showBanner(area === "moon" ? "☄️ いん石が落ちた！" : "⚠️ 地震発生！");
+      addLog((area === "moon" ? "いん石" : "地震") + "だ！ 揺れで荷物が落ちやすくなる。");
     }
   }
   if (S.disaster === "typhoon"){ S.windBase.dir += dt * 0.05; }
@@ -547,7 +568,7 @@ function step(dt){
   }
   if (S.elapsed >= TIME_LIMIT){ finish(); return; }
   var sf = surfaceInfo();
-  var wv = windVector(S.elapsed, S.windBase);
+  var wv = windVector(S.elapsed, S.windBase); if (!AREA.wind) wv = { x: 0, z: 0, speed: 0, gust: 0, dir: 0 };
   // input: human keys or bot
   var inp = bot ? botInput(dt, wv) : { fwd: (keys.up ? 1 : 0) + (keys.down ? -0.6 : 0), turn: (keys.left ? -1 : 0) + (keys.right ? 1 : 0) };
   var fx = Math.cos(S.h), fz = Math.sin(S.h);
@@ -586,7 +607,7 @@ function step(dt){
   if (!isBlocked(nx, nz)){ S.x = nx; S.z = nz; } else { S.vx *= -0.2; S.vz *= -0.2; }
   // wobble: lateral slip + sharp turn + wind gust + slope; cart itself never tips (stable)
   var lat = Math.abs(-S.vx * fz + S.vz * fx);
-  S.wobble += (lat * 0.10 + Math.abs(inp.turn) * sp * 0.022 + wv.gust * 0.03 * (S.load.length / 6 + 0.2)) * dt * 3;
+  S.wobble += AREA.wob * (lat * 0.10 + Math.abs(inp.turn) * sp * 0.022 + wv.gust * 0.03 * (S.load.length / 6 + 0.2)) * dt * 3;
   S.wobble = Math.max(0, Math.min(1.4, S.wobble - dt * 0.55));
   if (S.wobble >= 1 && S.load.length){
     S.wobble = 0.55;
@@ -594,7 +615,7 @@ function step(dt){
     dropFromCart(droppedItem);
   }
   // water soaks boxes on cart slowly
-  if (sf.key === "water") S.load.forEach(function(it){ if (it.kind === "box") it.hp = Math.max(0, it.hp - dt * 4); });
+  if (sf.key === "water" && AREA.soak) S.load.forEach(function(it){ if (it.kind === "box") it.hp = Math.max(0, it.hp - dt * 4); });
   stepItems(dt, true);
   checkGoal();
   if (gained){
@@ -613,18 +634,18 @@ function dropFromCart(it){
 function label(it){ return (it.kind === "ball" ? "緑ボール" : { red: "赤箱", blue: "青箱", yellow: "黄箱" }[it.color]) + (it.kind === "box" && it.hp < 100 ? " HP" + Math.round(it.hp) : ""); }
 function stepItems(dt, live){
   if (!S) return;
-  var wv = windVector(S.elapsed || 0, S.windBase);
+  var wv = windVector(S.elapsed || 0, S.windBase); if (!AREA.wind) wv = { x: 0, z: 0, speed: 0, gust: 0, dir: 0 };
   S.items.forEach(function(it){
     if (it.state === "flying"){
-      it.vy -= 9.8 * dt;
-      it.x += it.vx * dt; it.z += it.vz * dt; it.y += it.vy * dt;
+      it.vy -= AREA.g * dt;
+      it.x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, it.x + it.vx * dt)); it.z = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, it.z + it.vz * dt)); it.y += it.vy * dt;
       var groundY = it.kind === "ball" ? 0.55 : 0.5;
       if (it.y <= groundY){
         it.y = groundY;
         var impact = Math.sqrt(it.vy * it.vy + (it.vx * it.vx + it.vz * it.vz) * 0.25);
         if (it.kind === "box"){
           var dmg = throwDamage(impact);
-          if (surfaceAt(it.x, it.z) === "water") dmg += 20;
+          if (surfaceAt(it.x, it.z) === "water" && AREA.soak) dmg += 20;
           if (dmg > 0){ it.hp = Math.max(0, it.hp - dmg); addLog("投げた" + label(it) + "にダメージ" + dmg + (it.hp <= 0 ? "。壊れた！" : "")); }
           else addLog("投げた" + label(it) + "は無傷で着地。");
           it.vx = 0; it.vz = 0;
@@ -710,14 +731,14 @@ function finish(){
   if (!S.botUsed) saveBest(); // AIのお手本の点は、自分の自己ベストに入れない
   els.result.className = "result show";
   els.result.innerHTML = "<strong>" + (all ? "全部届けた！ " : "時間切れ。 ") + S.score + "点</strong><br>" +
-    (all ? "残り" + bonus + "秒のボーナス +" + bonus + "点" : S.delivered + "/18個を届けた" + (S.disaster ? "（終盤に" + (S.disaster === "typhoon" ? "台風" : "地震") + "）" : "")) +
+    (all ? "残り" + bonus + "秒のボーナス +" + bonus + "点" : S.delivered + "/18個を届けた" + (S.disaster ? "（終盤に" + (S.disaster === "typhoon" ? (area === "mars" ? "砂嵐" : "台風") : area === "moon" ? "いん石" : "地震") + "）" : "")) +
     (S.botUsed ? "<br>AIのお手本の点です" : "");
   addLog("終了。スコア " + S.score + "点。");
   setCover(true, "もう一度"); syncMeshes(windVector(S.elapsed, S.windBase)); updatePanel();
 }
 function updatePanel(wv, sf){
   if (!S) return;
-  wv = wv || windVector(S.elapsed, S.windBase); sf = sf || surfaceInfo();
+  wv = wv || windVector(S.elapsed, S.windBase); if (!AREA.wind) wv = { x: 0, z: 0, speed: 0, gust: 0, dir: 0 }; sf = sf || surfaceInfo();
   els.time.textContent = String(Math.max(0, Math.ceil(TIME_LIMIT - S.elapsed))) + (S.disaster === "typhoon" ? " 🌪" : S.disaster === "quake" ? " ⚠️" : "");
   els.delivered.textContent = String(S.delivered);
   els.cntRed.textContent = String(S.deliveredBy.red); els.cntBlue.textContent = String(S.deliveredBy.blue);
@@ -730,7 +751,7 @@ function updatePanel(wv, sf){
   els.windArrow.style.transform = "rotate(" + Math.round(wv.dir * 180 / Math.PI + 90) + "deg)";
   els.wobble.style.width = Math.round(Math.min(1, S.wobble) * 100) + "%";
   els.wobble.className = S.wobble > 0.7 ? "hot" : "";
-  var b = loadBest(); els.best.textContent = b !== null ? "自己ベスト " + b + "点" : "";
+  var b = loadBest(); els.best.textContent = b !== null ? AREA.name + "の自己ベスト " + b + "点" : "";
 }
 
 // ---- AI demo: same map, same physics; navigates via the road network (BFS),
@@ -920,12 +941,12 @@ function box(w, h, d, color, x, y, z){
   m.position.set(x, y, z); return m;
 }
 function buildWorld(){
-  scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfe4ef);
+  scene = new THREE.Scene(); scene.background = new THREE.Color(AREA.sky);
   camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   els.view.appendChild(renderer.domElement);
-  var ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshBasicMaterial({ color: 0x9db877 }));
+  var ground = groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshBasicMaterial({ color: AREA.ground }));
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
   buildTerrain();
   buildCart();
@@ -944,25 +965,25 @@ function buildTerrain(){
     var cx = c[0] * CELL - HALF + CELL / 2, cz = c[1] * CELL - HALF + CELL / 2;
     var isBridge = distToRiver(cx, cz) < RIVER_HALF + 1.2;
     var p = new THREE.Mesh(new THREE.PlaneGeometry(CELL, CELL),
-      new THREE.MeshBasicMaterial({ color: isBridge ? 0xa9803e : 0x8a8f98 }));
+      new THREE.MeshBasicMaterial({ color: isBridge ? AREA.bridge : AREA.road }));
     p.rotation.x = -Math.PI / 2; p.position.set(cx, isBridge ? 0.09 : 0.03, cz); T.add(p);
   });
   // lake
-  var lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 28), new THREE.MeshBasicMaterial({ color: 0x3f7fc4 }));
+  var lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 28), new THREE.MeshBasicMaterial({ color: AREA.pool }));
   lake.rotation.x = -Math.PI / 2; lake.position.set(LAKE.x, 0.05, LAKE.z); T.add(lake);
   // river: strips between points
   for (var i = 0; i < RIVER_PTS.length - 1; i++){
     var a = RIVER_PTS[i], b = RIVER_PTS[i + 1];
     var mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     var len = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
-    var seg = new THREE.Mesh(new THREE.PlaneGeometry(len + 1, RIVER_HALF * 2), new THREE.MeshBasicMaterial({ color: 0x3f7fc4 }));
+    var seg = new THREE.Mesh(new THREE.PlaneGeometry(len + 1, RIVER_HALF * 2), new THREE.MeshBasicMaterial({ color: AREA.pool }));
     seg.rotation.x = -Math.PI / 2; seg.rotation.z = -Math.atan2(b[1] - a[1], b[0] - a[0]);
     seg.position.set(mx, 0.04, mz); T.add(seg);
   }
   // mountain: small cone + snow cap
-  var mt = new THREE.Mesh(new THREE.ConeGeometry(MOUNTAIN.r, MOUNTAIN.h, 24), new THREE.MeshBasicMaterial({ color: 0x8d8378 }));
+  var mt = new THREE.Mesh(new THREE.ConeGeometry(MOUNTAIN.r, MOUNTAIN.h, 24), new THREE.MeshBasicMaterial({ color: AREA.hill }));
   mt.position.set(MOUNTAIN.x, MOUNTAIN.h / 2, MOUNTAIN.z); T.add(mt);
-  var snow = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  var snow = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 24), new THREE.MeshBasicMaterial({ color: AREA.cap }));
   snow.position.set(MOUNTAIN.x, MOUNTAIN.h - 0.4, MOUNTAIN.z); T.add(snow);
   // start plaza
   var dep = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ color: 0xe8d98a, transparent: true, opacity: 0.4 }));
@@ -985,8 +1006,8 @@ function buildTerrain(){
   // trees only where they fit the current map (grass, no house, no road)
   [[-20,-18],[-8,-20],[20,18],[-22,2],[14,20],[-20,10],[10,-20]].forEach(function(p){
     if (surfaceAt(p[0], p[1]) !== "grass" || houseAt(p[0], p[1])) return;
-    var tr = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.2, 8), new THREE.MeshBasicMaterial({ color: 0x4a7a3a }));
-    tr.position.set(p[0], 1.8, p[1]); T.add(tr);
+    var tr = new THREE.Mesh(AREA === AREAS.plain ? new THREE.ConeGeometry(1.4, 3.2, 8) : new THREE.DodecahedronGeometry(1.3), new THREE.MeshBasicMaterial({ color: AREA.plant }));
+    tr.position.set(p[0], AREA === AREAS.plain ? 1.8 : 0.7, p[1]); T.add(tr);
   });
 }
 function buildCart(){
