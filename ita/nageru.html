@@ -3,90 +3,91 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>なげる | 投げる系ゲーム（二段目・向き開放）</title>
+<title>なげる - Fの板</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
 <style>
-  :root{
-    --bg:#f2f4ec; --paper:#fffdf6; --ink:#2f2a22; --muted:#7a7263;
-    --line:#ddd5c2; --accent:#b3542e; --accent-soft:#f7e8df;
-    --good:#2e6b34; --good-soft:#e6f3e4;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);
-    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.7}
-  .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 56px}
-  h1{font-size:26px;margin:0 0 2px}
-  .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
-  main{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
-  .panel{width:330px;flex:none;max-width:100%}
-  #view{flex:1;min-width:300px}
-  #view canvas{display:block;border-radius:12px;width:100%}
-  .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}
-  .card h2{font-size:15px;margin:0 0 8px}
-  label{display:block;font-size:14px;margin:8px 0}
-  input[type=range]{width:150px;vertical-align:middle}
-  input[type=number]{width:64px;font:inherit;font-size:14px;padding:4px 6px;border:1px solid var(--line);border-radius:6px}
-  .row{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
-  button{font:inherit;font-size:14px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer}
-  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
-  button:disabled{opacity:.5;cursor:default}
-  .result{font-size:14.5px;background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin-top:10px;display:none}
-  .result.show{display:block}
-  ul#log{margin:0;padding-left:18px;font-size:13.5px}
-  .muted{color:var(--muted);font-size:12.5px}
-  .rules{font-size:13px;color:var(--muted)}
+:root{--bg:#f3f4f8;--panel:#fff;--ink:#1f2333;--sub:#5a6076;--line:#d9dce6;--accent:#3d3f9f;--soft:#e9eaf7;--gold:#8a6400;--warn:#b3261e;--warnbg:#fdeeec;--ok:#1d6b3c}
+:root[data-tone=dark]{--bg:#16181f;--panel:#20232d;--ink:#eceef5;--sub:#aeb4c6;--line:#3a3f4e;--accent:#b3b6ff;--soft:#2c2f45;--gold:#f0c14b;--warn:#ff9d94;--warnbg:#3a2220;--ok:#86d8a5;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;font-size:17px;line-height:1.7}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{color:var(--accent);font-weight:700;text-decoration:none}
+button{background:none;border:1px solid var(--line);border-radius:6px;padding:7px 14px;font-size:16px}
+header button{padding:4px 12px;font-size:15px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:700;font-size:19px;padding:10px 34px}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 20px 56px}
+h1{font-size:26px;line-height:1.45}h2{font-size:18px;line-height:1.5}
+.muted,.rules{color:var(--sub);font-size:16px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start;margin-top:10px}
+#view{position:relative;grid-row:1/span 4}
+#view canvas{display:block;border-radius:8px;width:100%}
+#camBtn{position:absolute;right:10px;top:10px;background:var(--panel);font-size:15px;padding:4px 12px}
+#pop{position:absolute;left:0;right:0;bottom:5%;text-align:center;pointer-events:none;opacity:0;color:#1f2333;font-weight:700;line-height:1.3;text-shadow:0 0 6px #fff,0 0 6px #fff,0 0 12px #fff}
+#view.near #camBtn{display:none}
+#pop.show{opacity:1;animation:pop .35s ease-out}
+#pop b{display:block;font-size:clamp(34px,6vw,58px)}#pop span{font-size:18px}
+#pop.r1 b{color:#8a6400}#pop.r2 b{color:#b3261e}#pop.r3 b{color:#1d6b3c}
+@keyframes pop{from{transform:scale(.5)}70%{transform:scale(1.12)}to{transform:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.score{font-size:19px}.score strong{font-size:24px}
+.aim{display:grid;grid-template-columns:auto 1fr 82px 1.4em;gap:10px;align-items:center;min-height:46px}
+.aim input[type=range]{width:100%;height:34px;accent-color:var(--accent)}
+input[type=number]{width:100%;background:var(--bg);border:1px solid var(--sub);border-radius:6px;padding:6px 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.result{display:none;background:var(--soft);border-radius:6px;padding:10px 12px;margin-top:12px;font-size:16px}.result.show{display:block}
+#log{padding-left:1.2em;font-size:16px;max-height:230px;overflow-y:auto}
+details>summary{cursor:pointer;font-weight:700}details[open]>summary{margin-bottom:8px}
+#replayFile{font-size:15px;max-width:100%}
+@media(max-width:820px){
+  header{padding:8px 14px}.wrap{padding:8px 12px 40px}h1{font-size:20px}
+  main{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:4px}
+  #view{grid-row:auto;position:sticky;top:0;z-index:2}.card{padding:10px 14px}.aim{min-height:42px}
+  button.primary{flex:1}
+}
+@media(prefers-reduced-motion:reduce){#pop.show{animation:none}}
 </style>
 </head>
 <body>
+<header><a href="./game.html">← ゲーム広場に戻る</a><button type="button" id="toneBtn">暗くする</button></header>
 <div class="wrap">
-  <header>
-    <h1>🎯 なげる</h1>
-    <p class="sub">投げる系ゲームの二段目（向き開放）。的は同心円3つ。10球の合計点で競う。AIのプレイも見られる。</p>
-  </header>
+  <h1>🎯 なげる</h1>
   <main>
-    <section class="panel">
-      <div class="card">
-        <h2>様子</h2>
-        <p id="viewInfo">読み込み中…</p>
-        <p>残り <strong id="balls">10</strong> 球 ／ 合計 <strong id="score">0</strong> 点 <span id="best" class="muted"></span></p>
-        <div class="row">
-          <button type="button" id="camBtn">カメラ：横から</button>
-        </div>
-        <div class="row">
-          <button type="button" id="botBtn">AIのプレイを見る（デモ）</button>
-        </div>
-        <div class="row">
-          <span class="muted">観戦（本物のAIの試合記録を読む）：</span>
-        </div>
-        <div class="row">
-          <input type="file" id="replayFile" accept=".json,application/json" style="font-size:12px;max-width:100%">
-        </div>
-        <div class="row">
-          <button type="button" id="replayBtn" disabled>記録を再生する</button>
-        </div>
-      </div>
-      <div class="card">
-        <h2>狙い</h2>
-        <label>角度 <input type="range" id="angle" min="10" max="80" value="45"> <input type="number" id="angleNum" min="10" max="80" value="45"> 度</label>
-        <label>強さ <input type="range" id="power" min="10" max="100" value="85"> <input type="number" id="powerNum" min="10" max="100" value="85"> %</label>
-        <label>向き <input type="range" id="heading" min="-40" max="40" value="0"> <input type="number" id="headingNum" min="-40" max="40" value="0"> 度（右が＋）</label>
-        <div class="row">
-          <button type="button" class="primary" id="throwBtn">投げる</button>
-          <button type="button" id="newBtn">新しいゲーム</button>
-        </div>
-        <div class="result" id="result"></div>
-      </div>
-      <div class="card">
-        <h2>記録</h2>
-        <ul id="log"></ul>
-      </div>
-      <div class="card rules">
-        ルール：最初の的だけ距離が数字で見える。的の中（外の輪の中）に入ると、的は5〜15mランダムに遠ざかり、距離は見えなくなる。
-        上限の45mまで行くと、的は最初の距離に戻って、今度は横に逃げ始める。当てるたび横ずれが大きくなる。
-        風はゲームの間ずっと同じで、様子だけ分かる。腕にはクセとブレがある：狙った角度・強さ・向きと、実際に抜ける値はずれる。実際に抜けた値は投げた後に表示される。
-        得点は中心の円10点／中の輪5点／外の輪2点。横ずれした的は、中心からの距離で判定する。
-      </div>
+    <section id="view" aria-label="的とボールの様子">
+      <button type="button" id="camBtn">後ろから見る</button>
+      <div id="pop" role="status"></div>
     </section>
-    <section id="view" aria-label="3Dの様子"></section>
+    <section class="card">
+      <p class="score">残り <strong id="balls">10</strong> 球　合計 <strong id="score">0</strong> 点 <span id="best" class="muted"></span></p>
+      <p id="viewInfo" class="muted">読み込み中…</p>
+    </section>
+    <section class="card">
+        <div class="aim"><label for="angle">角度</label><input type="range" id="angle" min="10" max="80" step="0.1" value="45"><input type="number" id="angleNum" min="10" max="80" step="0.1" value="45" aria-label="角度の数字"><span>度</span></div>
+        <div class="aim"><label for="power">強さ</label><input type="range" id="power" min="10" max="100" step="0.1" value="85"><input type="number" id="powerNum" min="10" max="100" step="0.1" value="85" aria-label="強さの数字"><span>%</span></div>
+        <div class="aim"><label for="heading">向き</label><input type="range" id="heading" min="-40" max="40" step="0.1" value="0"><input type="number" id="headingNum" min="-40" max="40" step="0.1" value="0" aria-label="向きの数字"><span>度</span></div>
+      <p class="muted">向きは、右がプラス、左がマイナス。</p>
+      <div class="row"><button type="button" class="primary" id="throwBtn">投げる</button><button type="button" id="newBtn">最初から</button></div>
+      <div class="result" id="result"></div>
+    </section>
+    <section class="card">
+      <details open><summary>これまでの記録</summary><ul id="log"></ul></details>
+    </section>
+    <section class="card">
+      <details><summary>AIのプレイを見る</summary>
+        <button type="button" id="botBtn">AIのお手本を見る</button>
+        <p class="muted" style="margin-top:12px">保存した試合の記録も再生できます。</p>
+        <input type="file" id="replayFile" accept=".json,application/json" aria-label="試合の記録">
+        <div class="row"><button type="button" id="replayBtn" disabled>記録を再生する</button></div>
+      </details>
+    </section>
+    <section class="card rules" style="grid-column:1/-1">
+      <h2>ルール</h2>
+      <p>10球の合計点を競います。中心の円は10点、中の輪は5点、外の輪は2点です。</p>
+      <p>当てるたびに、的は5〜15m遠ざかります。45mまで行くと近くに戻り、今度は横に逃げます。距離が数字で出るのは最初の的だけなので、立て札と落ちた場所で読んでください。</p>
+      <p>風はゲームの間ずっと同じです。腕にはクセとブレがあり、狙いと実際に抜けた値は少しずれます。</p>
+    </section>
   </main>
 </div>
 
@@ -216,6 +217,17 @@ const els = { view: $("view"), angle: $("angle"), angleNum: $("angleNum"), power
   viewInfo: $("viewInfo"), score: $("score"), balls: $("balls"), log: $("log"), best: $("best"), result: $("result") };
 
 let S = null;
+// 明るい・暗いは板と共通（ita_tone）
+const toneBtn = $("toneBtn");
+function setTone(t){ document.documentElement.dataset.tone = t; toneBtn.textContent = t === "dark" ? "明るくする" : "暗くする"; }
+setTone(localStorage.getItem("ita_tone") || "light");
+toneBtn.addEventListener("click", function(){
+  const t = document.documentElement.dataset.tone === "dark" ? "light" : "dark";
+  localStorage.setItem("ita_tone", t); setTone(t);
+});
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let signs = [], camPos = null, camLook = null, goalPos = null, goalLook = null, lastTick = 0;
+let landing = null, burst = [];
 let scene, camera, renderer, ball, targetGroup = null;
 let markers = [], anim = null, trailLine = null, trailPts = [];
 let camMode = "side";
@@ -226,23 +238,75 @@ function addLog(text){
   els.log.appendChild(li);
 }
 function fmt(n){ return Math.abs(n).toFixed(1); }
+// 投げる人と的が、いつも画面いっぱいに入るように置く
 function setCam(mode){
   camMode = mode;
-  if (!camera) return;
+  els.camBtn.textContent = mode === "side" ? "後ろから見る" : "横から見る";
+  if (!camera || !S || landing) return;
+  const d = targetGroup ? targetGroup.position.x : S.target.dist, l = targetGroup ? targetGroup.position.z : S.target.lat;
   if (mode === "side"){
-    camera.position.set(-7, 9, 34);
-    camera.lookAt(20, 0, 0);
-    els.camBtn.textContent = "カメラ：横から";
+    const half = (d + 9) / 2, tanH = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
+    const far = half / tanH + Math.max(0, l) + 2;
+    aimCam(d / 2 + 0.5, far * 0.5, far * 0.87 + Math.min(0, l) * 0.3, d / 2 + 0.5, d * 0.07, l * 0.4);
   } else {
-    camera.position.set(-16, 11, 0);
-    camera.lookAt(25, 0, 0);
-    els.camBtn.textContent = "カメラ：後ろから";
+    aimCam(d * 0.3 - 9, 11, l * -0.1, d * 0.62, 0, l * 0.55);
   }
+}
+function aimCam(px, py, pz, lx, ly, lz){
+  goalPos = new THREE.Vector3(px, py, pz); goalLook = new THREE.Vector3(lx, ly, lz);
+  if (!camPos || calm){ camPos = goalPos.clone(); camLook = goalLook.clone(); }
+}
+function moveCam(dt){
+  if (!camPos) return;
+  const k = 1 - Math.exp(-dt * 6);
+  camPos.lerp(goalPos, k); camLook.lerp(goalLook, k);
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  const big = camMode === "side" || landing ? 1 : 0.6; // 後ろからは、的を隠さないよう小さく
+  signs.forEach(function(m){ m.scale.setScalar(big); m.position.y = 0.5 + big; m.rotation.y = Math.atan2(camPos.x - m.position.x, camPos.z - m.position.z); });
+}
+// 落ちた時：的と落ちた所に寄って、点を大きく出す。的が動くのはそのあと
+function showLanding(fwd, lat, ring, points, note, tx, tz){
+  const far = Math.max(7, Math.hypot(fwd - tx, lat - tz) * 1.5 + 5);
+  aimCam((fwd + tx) / 2 - far * 0.15, far * 0.85, (lat + tz) / 2 + far * 0.75, (fwd + tx) / 2, 0, (lat + tz) / 2);
+  const pop = $("pop");
+  pop.className = ""; void pop.offsetWidth;
+  pop.innerHTML = "<b>" + ["はずれ", "中心！ +10点", "中の輪 +5点", "外の輪 +2点"][ring] + "</b><span>" + note + "</span>";
+  pop.className = "show r" + ring;
+  if (points > 0 && !calm) makeBurst(fwd, lat, ring);
+  els.view.classList.add("near");
+  landing = setTimeout(endLanding, 2000);
+}
+function endLanding(){
+  if (!landing) return;
+  clearTimeout(landing); landing = null;
+  $("pop").className = "";
+  els.view.classList.remove("near");
+  moveTarget();
+  setCam(camMode);
+}
+function makeBurst(x, z, ring){
+  const n = ring === 1 ? 44 : ring === 2 ? 22 : 10, colors = [0xf2c230, 0xd9534f, 0x3d3f9f, 0xffffff];
+  for (let i = 0; i < n; i++){
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), new THREE.MeshBasicMaterial({ color: colors[i % 4] }));
+    const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.6;
+    m.position.set(x, 0.2, z);
+    m.userData = { vx: Math.cos(a) * sp, vy: 4 + Math.random() * 4, vz: Math.sin(a) * sp };
+    scene.add(m); burst.push(m);
+  }
+}
+function moveBurst(dt){
+  burst = burst.filter(function(m){
+    const u = m.userData; u.vy -= G * dt;
+    m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt;
+    if (m.position.y > 0) return true;
+    scene.remove(m); m.geometry.dispose(); m.material.dispose(); return false;
+  });
 }
 function moveTarget(){
   if (targetGroup && S) targetGroup.position.set(S.target.dist, 0, S.target.lat);
 }
 function newGame(){
+  if (landing){ clearTimeout(landing); landing = null; $("pop").className = ""; els.view.classList.remove("near"); }
   S = {
     target: { dist: Math.round((20 + Math.random() * 10) * 10) / 10, lat: 0, phase: 1 },
     wind: Math.round((Math.random() * 5 - 2.5) * 100) / 100,
@@ -251,6 +315,7 @@ function newGame(){
   };
   clearMarkers();
   resetTrail();
+  els.throwBtn.disabled = false;
   moveTarget();
   if (ball) ball.position.set(0, 0.35, 0);
   els.heading.value = "0"; els.headingNum.value = "0";
@@ -265,9 +330,9 @@ function updatePanel(){
   els.balls.textContent = String(MAX_BALLS - S.used);
   els.score.textContent = String(S.score);
   let distText;
-  if (S.first) distText = "的まで " + S.target.dist.toFixed(1) + "m（最初の的だけ数字で見える）";
-  else if (S.target.phase === 1) distText = "的の距離は非表示。見た目と落ちた場所で読む。";
-  else distText = "的は横に逃げている。距離も横ずれも、見た目と落ちた場所で読む。";
+  if (S.first) distText = "的まで " + S.target.dist.toFixed(1) + "m。";
+  else if (S.target.phase === 1) distText = "的の距離は、立て札と落ちた場所で読む。";
+  else distText = "的は横に逃げている。向きも合わせて狙う。";
   els.viewInfo.textContent = distText + " 風は" + windText(S.wind) + "。";
   const best = loadBest();
   els.best.textContent = best ? "（自己ベスト " + best + " 点）" : "";
@@ -291,8 +356,8 @@ function makeSign(text, x){
   g.fillStyle = "#2f2a22"; g.font = "bold 60px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
   g.fillText(text, 128, 68);
   const tex = new THREE.CanvasTexture(c);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshBasicMaterial({ map: tex }));
-  m.position.set(x, 0.75, -5.5); scene.add(m);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: tex }));
+  m.position.set(x, 1.5, -5.5); scene.add(m); signs.push(m);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), new THREE.MeshBasicMaterial({ color: 0x8a7a5a }));
   post.position.set(x, 0.4, -5.55); scene.add(post);
 }
@@ -315,7 +380,7 @@ function initView(){
   scene.background = new THREE.Color(0xcfe4ef);
   camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   els.view.appendChild(renderer.domElement);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 90), new THREE.MeshBasicMaterial({ color: 0x9db877 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(35, 0, 0); scene.add(ground);
@@ -328,7 +393,6 @@ function initView(){
   ball.position.set(0, 0.35, 0); scene.add(ball);
   buildTarget();
   [10, 20, 30, 40, 50].forEach(function(d){ makeSign(d + "m", d); });
-  setCam("side");
   resize();
   window.addEventListener("resize", resize);
   renderer.setAnimationLoop(tick);
@@ -336,10 +400,11 @@ function initView(){
 function resize(){
   if (!renderer) return;
   const w = els.view.clientWidth || 600;
-  const h = Math.max(300, Math.floor(w * 0.52));
+  const h = Math.max(230, Math.min(Math.floor(w * 0.68), Math.floor(window.innerHeight * (w < 700 ? 0.36 : 0.72))));
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  setCam(camMode);
 }
 function resetTrail(){
   trailPts = [];
@@ -366,6 +431,7 @@ function clearMarkers(){
   markers = [];
 }
 function tick(){
+  const now = performance.now(), dt = Math.min(0.05, (now - lastTick) / 1000); lastTick = now;
   if (anim){
     const t = (performance.now() - anim.t0) / 1000;
     if (t >= anim.shot.flight){
@@ -378,10 +444,12 @@ function tick(){
       pushTrail(ball.position);
     }
   }
+  moveCam(dt); moveBurst(dt);
   if (renderer) renderer.render(scene, camera);
 }
 function doThrow(){
   if (!S || S.over || anim || S.replaying) return;
+  endLanding();
   const aimA = parseFloat(els.angle.value), aimP = parseFloat(els.power.value), aimH = parseFloat(els.heading.value);
   const actual = applyArm(aimA, aimP, S.bias, Math.random(), Math.random());
   actual.heading = applyHeading(aimH, Math.random());
@@ -392,7 +460,7 @@ function doThrow(){
 }
 function finishThrow(){
   const a = anim; anim = null;
-  els.throwBtn.disabled = false;
+  els.throwBtn.disabled = !!bot;
   const fwd = a.shot.fwd, lat = a.shot.lat;
   ball.position.set(fwd, 0.35, lat);
   const j = judge2(fwd, lat, S.target);
@@ -413,10 +481,10 @@ function finishThrow(){
     "<br>実際は 角度" + a.actual.angle.toFixed(1) + "度・強さ" + a.actual.power.toFixed(1) + "%・向き" + a.actual.heading.toFixed(1) +
     "度で抜けた（狙いは " + a.aim.angle + "度・" + a.aim.power + "%・" + a.aim.heading + "度）";
   addLog(S.used + "球目：" + j.points + "点（実際 " + a.actual.angle.toFixed(1) + "度・" + a.actual.power.toFixed(1) + "%・向き" + a.actual.heading.toFixed(1) + "度）");
+  showLanding(fwd, lat, j.ring, j.points, errFText + "・" + errLText, S.target.dist, S.target.lat);
   if (j.points > 0 && left > 0){
     const nt = relocateTarget(S.target, Math.random(), Math.random(), Math.random());
     S.target = { dist: Math.round(nt.dist * 10) / 10, lat: Math.round(nt.lat * 10) / 10, phase: nt.phase };
-    moveTarget();
     S.first = false;
     if (nt.moved === "far") addLog("的が遠ざかった。次の距離は見た目で読む。");
     else if (nt.moved === "side-start"){ addLog("上限まで来た。的は最初の距離に戻って、横に逃げ始めた。"); setCam("back"); }
@@ -428,18 +496,23 @@ function finishThrow(){
     const latText = Math.abs(S.target.lat) < 0.05 ? "正面" : fmt(S.target.lat) + (S.target.lat > 0 ? "m右" : "m左");
     els.result.innerHTML += "<br><strong>10球おしまい。合計 " + S.score + "点。</strong>（最後の的は 距離" + S.target.dist.toFixed(1) + "m・横は" + latText + " だった）";
     addLog("終了。合計 " + S.score + "点。");
-    saveBest();
+    if (!S.bot) saveBest(); // AIのお手本の点は、自分の自己ベストに入れない
+    els.throwBtn.disabled = true;
   }
   updatePanel();
 }
 function bindPair(r, n){
   r.addEventListener("input", function(){ n.value = r.value; });
-  n.addEventListener("change", function(){ r.value = n.value; });
+  n.addEventListener("change", function(){
+    const v = parseFloat(n.value);
+    if (!isNaN(v)) r.value = String(v); // 範囲の外は、つまみの端に止まる
+    n.value = r.value;
+  });
 }
 bindPair(els.angle, els.angleNum);
 bindPair(els.power, els.powerNum);
 bindPair(els.heading, els.headingNum);
-els.throwBtn.addEventListener("click", doThrow);
+els.throwBtn.addEventListener("click", function(){ if (!bot) doThrow(); });
 els.newBtn.addEventListener("click", function(){ if (!anim){ stopBot(); if (replayTimer) clearTimeout(replayTimer); replayTimer = null; newGame(); } });
 els.camBtn.addEventListener("click", function(){ setCam(camMode === "side" ? "back" : "side"); });
 
@@ -466,6 +539,9 @@ els.replayFile.addEventListener("change", function(){
 function startReplay(){
   if (!replay || anim) return;
   stopBot();
+  endLanding();
+  if (replayTimer) clearTimeout(replayTimer);
+  els.throwBtn.disabled = true;
   S = { target: { dist: replay.throws[0].target.dist, lat: replay.throws[0].target.lat, phase: replay.throws[0].target.phase },
     wind: 0, bias: { angle: 0, power: 0 }, used: 0, score: 0, first: true, over: false, replaying: true };
   clearMarkers(); resetTrail(); moveTarget();
@@ -487,10 +563,11 @@ function nextReplayThrow(){
     if (S) S.replaying = false;
     return;
   }
+  endLanding();
   const th = replay.throws[replayIdx];
   S.target = { dist: th.target.dist, lat: th.target.lat, phase: th.target.phase };
   moveTarget();
-  if (th.target.phase === 2 && camMode === "side") setCam("back");
+  setCam(th.target.phase === 2 ? "back" : camMode);
   els.angle.value = String(th.aim.angle); els.angleNum.value = String(th.aim.angle);
   els.power.value = String(th.aim.power); els.powerNum.value = String(th.aim.power);
   els.heading.value = String(th.aim.heading); els.headingNum.value = String(th.aim.heading);
@@ -516,11 +593,12 @@ function finishReplayThrow(){
   els.result.innerHTML = "的まで " + errFText + "・" + errLText + "：" + msg +
     "<br>実際は 角度" + th.actual.angle.toFixed(1) + "度・強さ" + th.actual.power.toFixed(1) + "%・向き" + th.actual.heading.toFixed(1) +
     "度（狙いは " + th.aim.angle + "度・" + th.aim.power + "%・" + th.aim.heading + "度）";
+  showLanding(th.fwd, th.lat, j.ring, j.points, errFText + "・" + errLText, th.target.dist, th.target.lat);
   addLog((replayIdx + 1) + "球目：" + th.points + "点");
   els.balls.textContent = String(replay.throws.length - S.used);
   els.score.textContent = String(S.score);
   replayIdx++;
-  replayTimer = setTimeout(nextReplayThrow, 1100);
+  replayTimer = setTimeout(nextReplayThrow, 2300);
 }
 els.replayBtn.addEventListener("click", startReplay);
 
@@ -528,15 +606,17 @@ let bot = null, botTimer = null, botAimUsed = null;
 function stopBot(){
   if (botTimer) clearTimeout(botTimer);
   botTimer = null; bot = null;
-  if (els.botBtn) els.botBtn.textContent = "AIのプレイを見る";
+  if (els.botBtn) els.botBtn.textContent = "AIのお手本を見る";
 }
 function startBot(){
   if (replayTimer) clearTimeout(replayTimer);
   replayTimer = null;
   newGame();
+  S.bot = true;
+  els.throwBtn.disabled = true;
   bot = createBot();
   bot.start(S.target.dist, windText(S.wind));
-  els.botBtn.textContent = "AIプレイを止める";
+  els.botBtn.textContent = "お手本を止める";
   addLog("AIが投げ始めた。見ててね。");
   botTimer = setTimeout(botStep, 900);
 }
@@ -556,9 +636,12 @@ function botLearn(){
   if (!bot) return;
   if (anim){ botTimer = setTimeout(botLearn, 300); return; }
   if (window.__lastResult) bot.learn(window.__lastResult, botAimUsed);
-  botTimer = setTimeout(botStep, 1000);
+  botTimer = setTimeout(botStep, 1700);
 }
-els.botBtn.addEventListener("click", function(){ if (anim) return; if (bot) stopBot(); else startBot(); });
+els.botBtn.addEventListener("click", function(){
+  if (bot){ stopBot(); anim = null; newGame(); } // 途中でも止めて、自分の番に戻す
+  else if (!anim) startBot();
+});
 
 try {
   if (typeof THREE === "undefined") throw new Error("no three");
