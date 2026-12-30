@@ -66,7 +66,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:16px}dt{fo
         <canvas id="map" width="340" height="340" aria-label="地図"></canvas>
         <div id="hud">
           <div>残り <b id="time">180</b> 秒</div>
-          <div><b id="score">0</b> 点　<span id="delivered">0</span>/18個</div>
+          <div><b id="score">0</b> 点　<span id="delivered">0</span>個</div>
+          <div>敵 <b id="foeScore">0</b> 点</div>
           <div class="bar-name">揺れ</div><div class="bar"><i id="wobble"></i></div>
         </div>
         <div id="banner" role="status"></div>
@@ -81,14 +82,15 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:16px}dt{fo
     <section class="card">
       <p>積み荷 <strong id="load">0</strong>/6個　手に <strong id="held">なし</strong></p>
       <p>地面 <strong id="surface">-</strong>　風 <span id="windArrow">➤</span> <strong id="windText">-</strong></p>
-      <p>🔴<span id="cntRed">0</span>/5　🔵<span id="cntBlue">0</span>/5　🟡<span id="cntYellow">0</span>/5　🟢<span id="cntBall">0</span>/3</p>
+      <p>届けた数　🔴<span id="cntRed">0</span>　🔵<span id="cntBlue">0</span>　🟡<span id="cntYellow">0</span>　🟢<span id="cntBall">0</span></p>
       <p id="areaNote" class="muted"></p><p id="best" class="muted"></p>
-      <div class="row"><button type="button" id="newBtn">最初から</button><button type="button" id="camBtn">真上から見る</button><button type="button" id="botBtn">AIのお手本を見る</button></div>
+      <div class="row"><button type="button" id="newBtn">最初から</button><button type="button" id="camBtn">真上から見る</button></div>
     </section>
     <section class="card">
       <h2>遊び方</h2>
-      <p class="muted">散らばった箱を台車に積み、同じ色の家へ運びます。家に入れば自動で届きます。緑のボールは、どの家でも届きます。</p>
-      <dl style="margin-top:8px"><dt>箱</dt><dd>10点（傷むと減る）</dd><dt>ボール</dt><dd>15点</dd><dt>全部届けた時</dt><dd>残り1秒につき1点</dd></dl>
+      <p class="muted">散らばった箱を台車に積み、同じ色の家へ運びます。家に入れば自動で届きます。緑のボールは、どの家でも届きます。箱は空からも降ってきます。</p>
+      <p class="muted" style="margin-top:8px"><strong>黒い台車は敵</strong>です。箱を横取りし、積んでいるとぶつかってきます。ぶつかると、おたがい上から2個まで落とします。こちらからぶつかって、敵の荷物を落とすこともできます。投げた荷物を当てると、敵はしばらく止まります。</p>
+      <dl style="margin-top:8px"><dt>箱</dt><dd>10点（傷むと減る）</dd><dt>ボール</dt><dd>15点</dd><dt>全部片づいた時</dt><dd>残り1秒につき1点</dd></dl>
       <p class="muted" style="margin-top:8px">パソコンは、W A S D か矢印で動き、E で積み、F で持つ・投げる。</p>
     </section>
     <section class="card">
@@ -428,7 +430,7 @@ var $ = function(id){ return document.getElementById(id); };
 var els = { view: $("view"), time: $("time"), delivered: $("delivered"), score: $("score"), best: $("best"),
   cntRed: $("cntRed"), cntBlue: $("cntBlue"), cntYellow: $("cntYellow"), cntBall: $("cntBall"),
   windArrow: $("windArrow"), windText: $("windText"), surface: $("surface"), load: $("load"), held: $("held"),
-  wobble: $("wobble"), startBtn: $("startBtn"), newBtn: $("newBtn"), camBtn: $("camBtn"), botBtn: $("botBtn"),
+  wobble: $("wobble"), startBtn: $("startBtn"), newBtn: $("newBtn"), camBtn: $("camBtn"),
   recBtn: $("recBtn"), result: $("result"), log: $("log") };
 var BOX_COLORS = { red: 0xd23b2e, blue: 0x2e5fd2, yellow: 0xe8b71c, green: 0x2fae4e };
 // 明るい・暗いは板と共通（ita_tone）
@@ -484,20 +486,25 @@ function drawMap(){
     q.beginPath(); q.moveTo(X(h.x), X(h.z - 5)); q.lineTo(X(h.x + 4.5), X(h.z)); q.lineTo(X(h.x + 4.5), X(h.z + 4)); q.lineTo(X(h.x - 4.5), X(h.z + 4)); q.lineTo(X(h.x - 4.5), X(h.z)); q.closePath(); q.stroke(); q.fill();
   });
   S.items.forEach(function(it){
-    if (it.state !== "ground" && it.state !== "flying") return;
+    if (it.state === "sky"){ q.strokeStyle = "#fff"; q.lineWidth = 4; q.beginPath(); q.arc(X(it.x), X(it.z), 11, 0, 7); q.stroke(); }
+    else if (it.state !== "ground" && it.state !== "flying") return;
     q.fillStyle = CSS_COLORS[it.color]; q.strokeStyle = "#1f2333"; q.lineWidth = 2;
     q.beginPath();
     if (it.kind === "ball") q.arc(X(it.x), X(it.z), 7, 0, 7); else q.rect(X(it.x) - 6, X(it.z) - 6, 12, 12);
     q.fill(); q.stroke();
   });
+  if (S.foe){
+    q.save(); q.translate(X(S.foe.x), X(S.foe.z)); q.rotate(S.foe.h); q.fillStyle = "#26262e"; q.strokeStyle = S.foe.mode === "chase" ? "#ff3b30" : "#fff"; q.lineWidth = S.foe.mode === "chase" ? 8 : 4;
+    q.beginPath(); q.moveTo(17, 0); q.lineTo(-12, 12); q.lineTo(-12, -12); q.closePath(); q.stroke(); q.fill(); q.restore();
+  }
   q.save(); q.translate(X(S.x), X(S.z)); q.rotate(S.h);
   q.fillStyle = "#fff"; q.strokeStyle = "#1f2333"; q.lineWidth = 4;
   q.beginPath(); q.moveTo(19, 0); q.lineTo(-13, 13); q.lineTo(-6, 0); q.lineTo(-13, -13); q.closePath(); q.stroke(); q.fill(); q.restore();
 }
 function setCover(on, text){ $("cover").hidden = !on; if (text) els.startBtn.textContent = text; }
 var groundMesh, area = localStorage.getItem("hakobu_area"); if (!AREAS[area]) area = "plain"; AREA = AREAS[area];
-var S = null, scene, camera, renderer, cartGroup, wheelL, wheelR;
-var itemMeshes = {}, camMode = "back", keys = {}, bot = null, lastTs = 0;
+var S = null, scene, camera, renderer, foeGroup, foeRing, foeTag, skyRings = {}, cartGroup, wheelL, wheelR;
+var itemMeshes = {}, camMode = "back", keys = {}, lastTs = 0;
 var events = [];
 function addLog(t){ var li = document.createElement("li"); li.textContent = t; els.log.appendChild(li); els.log.scrollTop = els.log.scrollHeight; events.push({ t: S ? Math.round(S.elapsed) : 0, text: t }); }
 var bannerTimer = null;
@@ -520,24 +527,27 @@ function newGame(){
   if (scene) buildTerrain();
   S = { x: DEPOT.x, z: DEPOT.z - 2.5, h: 0, vx: 0, vz: 0, wobble: 0, seed: gm.seed, generatedMap: gm.generated, camSnap: true,
     load: [], held: null, delivered: 0, deliveredBy: { red: 0, blue: 0, yellow: 0, ball: 0 }, inHouse: null, score: 0, elapsed: 0, running: false, over: false,
-    windBase: { dir: Math.random() * Math.PI * 2, speed: (1.5 + Math.random() * 1.5) * AREA.wind }, botMode: false,
+    windBase: { dir: Math.random() * Math.PI * 2, speed: (1.5 + Math.random() * 1.5) * AREA.wind },
     disaster: null, teased: false, quakeNext: 0, quakeAmp: 0 };
+  var first = {};
   S.items = cargoDefs().map(function(d){
     return { id: d.id, kind: d.kind, color: d.color, hp: d.hp, state: "ground",
       x: d.x, z: d.z, y: d.kind === "ball" ? 0.55 : 0.5, vx: 0, vz: 0, vy: 0 };
-  });
+  }).filter(function(it){ first[it.color] = (first[it.color] || 0) + 1; return first[it.color] <= (it.kind === "ball" ? 1 : 2); });
+  S.items.forEach(function(it, k){ it.id = k; }); S.falls = planFalls(); S.bumpT = 0; S.foe = makeFoe();
   events = [];
   buildItems(); resetCartMesh();
   els.log.innerHTML = ""; els.result.className = "result"; els.result.innerHTML = "";
   setCover(true, "スタート"); $("pop").className = ""; $("banner").className = ""; keys = {};
   addLog(gm.generated ? "マップを自動生成した（シード " + gm.seed + "）。" : "マップ生成が成立しなかったので、固定マップで遊ぶ。");
-  addLog("箱18個がマップに散らばっている。色の合う家へ届けよう。ボールはどこの家でもOK。台車は6個まで。");
+  addLog("箱は空からも降ってくる。色の合う家へ届けよう。黒い台車は敵。ぶつかると荷物が落ちる。");
   updatePanel();
 }
-function loadBest(){ try { var v = localStorage.getItem((area === "plain" ? "hakobu_best" : "hakobu_best_" + area)); return v ? Number(v) : null; } catch(e){ return null; } }
-function saveBest(){ try { var b = loadBest(); if (b === null || S.score > b) localStorage.setItem((area === "plain" ? "hakobu_best" : "hakobu_best_" + area), String(S.score)); } catch(e){} }
+function loadBest(){ try { var v = localStorage.getItem((area === "plain" ? "hakobu_best2" : "hakobu_best2_" + area)); return v ? Number(v) : null; } catch(e){ return null; } }
+function saveBest(){ try { var b = loadBest(); if (b === null || S.score > b) localStorage.setItem((area === "plain" ? "hakobu_best2" : "hakobu_best2_" + area), String(S.score)); } catch(e){} }
 
-function surfaceInfo(){ var k = surfaceAt(S.x, S.z); return { key: k, friction: SURFACES[k].friction, speedMul: AREA.speed[k] * (k === "road" || k === "bridge" ? 1.25 : 1), off: k === "slope" ? 1.3 : k === "road" || k === "bridge" ? 0 : 1, name: AREA.names[k] }; }
+function groundSpeed(k){ return AREA.speed[k] * (k === "road" || k === "bridge" ? 1.25 : 1); }
+function surfaceInfo(){ var k = surfaceAt(S.x, S.z); return { key: k, friction: SURFACES[k].friction, speedMul: groundSpeed(k), off: k === "slope" ? 1.3 : k === "road" || k === "bridge" ? 0 : 1, name: AREA.names[k] }; }
 
 function step(dt){
   if (!S) return;
@@ -574,8 +584,7 @@ function step(dt){
   if (S.elapsed >= TIME_LIMIT){ finish(); return; }
   var sf = surfaceInfo();
   var wv = windVector(S.elapsed, S.windBase); if (!AREA.wind) wv = { x: 0, z: 0, speed: 0, gust: 0, dir: 0 };
-  // input: human keys or bot
-  var inp = bot ? botInput(dt, wv) : { fwd: (keys.up ? 1 : 0) + (keys.down ? -0.6 : 0), turn: (keys.left ? -1 : 0) + (keys.right ? 1 : 0) };
+    var inp = { fwd: (keys.up ? 1 : 0) + (keys.down ? -0.6 : 0), turn: (keys.left ? -1 : 0) + (keys.right ? 1 : 0) };
   var fx = Math.cos(S.h), fz = Math.sin(S.h);
   var speedAlong = S.vx * fx + S.vz * fz;
   var accel = inp.fwd * 7 * sf.speedMul;
@@ -622,16 +631,16 @@ function step(dt){
   }
   // water soaks boxes on cart slowly
   if (sf.key === "water" && AREA.soak) S.load.forEach(function(it){ if (it.kind === "box") it.hp = Math.max(0, it.hp - dt * 4); });
+  fallStep(dt); foeStep(dt); bump();
   stepItems(dt, true);
   checkGoal();
   if (gained){
     showPop(gained.pts, gained.n + "個届けた"); makeBurst(gained.x, gained.z, gained.hex); gained = null;
-    if (S.delivered >= S.items.length){ finish(); return; }
   }
+  if (allDone()){ finish(); return; }
   syncMeshes(wv); updatePanel(wv, sf);
 }
 function dropFromCart(it){
-  if (bot) bot.carefulT = 8; // after a drop, the demo AI drives gently for a while
   it.state = "ground"; it.x = S.x - Math.cos(S.h) * 2.2; it.z = S.z - Math.sin(S.h) * 2.2;
   it.y = it.kind === "ball" ? 0.55 : 0.5;
   if (it.kind === "ball"){ it.vx = -S.vx * 0.5 + (Math.random() - 0.5) * 2; it.vz = -S.vz * 0.5 + (Math.random() - 0.5) * 2; }
@@ -645,6 +654,7 @@ function stepItems(dt, live){
     if (it.state === "flying"){
       it.vy -= AREA.g * dt;
       it.x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, it.x + it.vx * dt)); it.z = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, it.z + it.vz * dt)); it.y += it.vy * dt;
+      if (live) foeHit(it);
       var groundY = it.kind === "ball" ? 0.55 : 0.5;
       if (it.y <= groundY){
         it.y = groundY;
@@ -730,16 +740,17 @@ function checkItemGoal(it){
   var house = houseAt(it.x, it.z);
   if (house && canDeliver(it, house)) deliverItem(it, it.kind === "ball" ? "転がり込み" : "投げ込み");
 }
+function allDone(){ return !S.falls.length && S.items.every(function(i){ return i.state === "done"; }); }
 function finish(){
-  if (S.over) return; S.over = true; S.running = false; bot = null; els.botBtn.textContent = "AIのお手本を見る"; keys = {}; gained = null;
-  var all = S.delivered >= S.items.length, bonus = all ? Math.max(0, Math.ceil(TIME_LIMIT - S.elapsed)) : 0;
+  if (S.over) return; S.over = true; S.running = false; keys = {}; gained = null;
+  var all = allDone(), bonus = all ? Math.max(0, Math.ceil(TIME_LIMIT - S.elapsed)) : 0;
   S.score += bonus;
-  if (!S.botUsed) saveBest(); // AIのお手本の点は、自分の自己ベストに入れない
+  saveBest();
   els.result.className = "result show";
-  els.result.innerHTML = "<strong>" + (all ? "全部届けた！ " : "時間切れ。 ") + S.score + "点</strong><br>" +
-    (all ? "残り" + bonus + "秒のボーナス +" + bonus + "点" : S.delivered + "/18個を届けた" + (S.disaster ? "（終盤に" + (S.disaster === "typhoon" ? (area === "mars" ? "砂嵐" : "台風") : area === "moon" ? "いん石" : "地震") + "）" : "")) +
-    (S.botUsed ? "<br>AIのお手本の点です" : "");
-  addLog("終了。スコア " + S.score + "点。");
+  var win = S.score > S.foe.score ? "勝ち！" : S.score < S.foe.score ? "負け…" : "引き分け";
+  els.result.innerHTML = "<strong>" + win + "　" + S.score + "点 対 " + S.foe.score + "点</strong><br>あなたは" + S.delivered + "個、敵は" + S.foe.n + "個届けた" +
+    (all ? "<br>全部片づいたので、残り" + bonus + "秒のボーナス +" + bonus + "点" : "");
+  addLog("終了。あなた " + S.score + "点、敵 " + S.foe.score + "点。");
   setCover(true, "もう一度"); syncMeshes(windVector(S.elapsed, S.windBase)); updatePanel();
 }
 function updatePanel(wv, sf){
@@ -749,7 +760,7 @@ function updatePanel(wv, sf){
   els.delivered.textContent = String(S.delivered);
   els.cntRed.textContent = String(S.deliveredBy.red); els.cntBlue.textContent = String(S.deliveredBy.blue);
   els.cntYellow.textContent = String(S.deliveredBy.yellow); els.cntBall.textContent = String(S.deliveredBy.ball);
-  els.score.textContent = String(S.score);
+  els.score.textContent = String(S.score); $("foeScore").textContent = String(S.foe.score);
   els.surface.textContent = sf.name;
   els.load.textContent = String(S.load.length);
   els.held.textContent = S.held ? label(S.held) : "なし";
@@ -760,11 +771,137 @@ function updatePanel(wv, sf){
   var b = loadBest(); els.best.textContent = b !== null ? AREA.name + "の自己ベスト " + b + "点" : "";
 }
 
-// ---- AI demo: same map, same physics; navigates via the road network (BFS),
-// drives off-road only for the last hop, recovers when stuck ----
-function makeBot(){
-  return { phase: "seek", wait: 0, targetItem: null, plan: [], planIdx: 0, planFor: null,
-    stuckT: 0, recoverT: 0, skipUntil: {}, recCount: {}, arriveR: 2.4, seekLoadedT: 0 };
+// ---- 敵の台車 ----
+// ふだんは箱を集めて自分の点にする。こちらが2個以上積んでいると、時々ぶつかりに来る。
+// ぶつかると、おたがい上から2個まで落とす。投げた荷物が当たっても、敵は落として止まる
+var CHASE_SEC = 9, FOE_WORK = 0.62, FOE_CHASE = 1.12;
+function makeFoe(){
+  var best = null, bd = -1;
+  ROAD_CELLS.forEach(function(rc){ var o = cellCenter(rc), d = Math.hypot(o.x - S.x, o.z - S.z); if (d > bd && !houseAt(o.x, o.z)){ bd = d; best = o; } });
+  return { x: best.x, z: best.z, h: 0, load: [], score: 0, n: 0, plan: [], goal: null, mode: "work", modeT: 0, next: 20 + Math.random() * 8, stun: 0, wait: 0 };
+}
+function foeStop(){ S.foe.mode = "work"; S.foe.next = 14 + Math.random() * 10; S.foe.goal = null; }
+function foeStep(dt){
+  var f = S.foe; if (!f) return;
+  S.bumpT = Math.max(0, S.bumpT - dt);
+  if (f.stun > 0){ f.stun -= dt; return; }
+  if (f.mode === "chase"){
+    f.modeT -= dt;
+    if (f.modeT <= 0 || !S.load.length || houseAt(S.x, S.z)){ foeStop(); addLog("敵があきらめた。"); }
+  } else if ((f.next -= dt) <= 0 && S.load.length >= 2 && Math.hypot(f.x - S.x, f.z - S.z) < 28 * SIZE && !houseAt(S.x, S.z)){
+    f.mode = "chase"; f.modeT = CHASE_SEC * SIZE; f.goal = null;
+    showBanner("😈 敵がねらっている！"); addLog("敵がこちらへ向かってきた。ぶつかると荷物が落ちる！");
+  }
+  foeOut(f);
+  var tx, tz, stop = 0;
+  if (f.mode === "chase"){ tx = S.x + S.vx * 0.35; tz = S.z + S.vz * 0.35; }
+  else {
+    if (f.wait > 0){ f.wait -= dt; return; }
+    if (f.goal && f.goal.item && f.goal.item.state !== "ground") f.goal = null;
+    if (!f.goal) foePlan(f);
+    if (!f.goal) return;
+    while (f.plan.length > 1 && Math.hypot(f.plan[0].x - f.x, f.plan[0].z - f.z) < 1) f.plan.shift();
+    tx = f.plan[0].x; tz = f.plan[0].z; stop = f.plan.length > 1 ? 0 : f.goal.item ? 1.8 : 3.2;
+  }
+  // 山のてっぺんは、よけて通る
+  var safe = MOUNTAIN.peakR + 1.4;
+  if (distToSeg(MOUNTAIN.x, MOUNTAIN.z, f.x, f.z, tx, tz) < safe){
+    var dx = tx - f.x, dz = tz - f.z, L = Math.hypot(dx, dz) || 1, side = (MOUNTAIN.x - f.x) * dz - (MOUNTAIN.z - f.z) * dx >= 0 ? -1 : 1;
+    var ax = MOUNTAIN.x + dz / L * side * (safe + 1.6), az = MOUNTAIN.z - dx / L * side * (safe + 1.6);
+    if (Math.hypot(ax - f.x, az - f.z) > 1){ tx = ax; tz = az; stop = 0; }
+  }
+  var d = Math.hypot(tx - f.x, tz - f.z), v = 5.5 * groundSpeed(surfaceAt(f.x, f.z)) * (f.mode === "chase" ? FOE_CHASE : FOE_WORK) * dt;
+  if (d > stop){
+    var want = Math.atan2(tz - f.z, tx - f.x), df = want - f.h; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
+    f.h += Math.max(-4 * dt, Math.min(4 * dt, df));
+    if (Math.abs(df) < 1.2){
+      var m = Math.min(v, d), nx = f.x + (tx - f.x) / d * m, nz = f.z + (tz - f.z) / d * m;
+      f.x = Math.max(1 - HALF, Math.min(HALF - 1, nx)); f.z = Math.max(1 - HALF, Math.min(HALF - 1, nz)); foeOut(f);
+    }
+  } else if (f.mode === "work" && f.plan.length <= 1){
+    var g = f.goal; f.goal = null;
+    if (g.item){ g.item.state = "foe"; f.load.push(g.item); f.wait = 0.8; }
+    else {
+      var pts = 0, n = 0;
+      f.load = f.load.filter(function(it){ if (!canDeliver(it, g.house)) return true; it.state = "done"; pts += scoreItem(it); n++; return false; });
+      f.score += pts; f.n += n; f.wait = 0.8; if (n) addLog("敵が" + n + "個届けた（敵に" + pts + "点）。");
+    }
+  }
+}
+// 山のてっぺんに押しこまれたら、外へ出す
+function foeOut(f){
+  var dx = f.x - MOUNTAIN.x, dz = f.z - MOUNTAIN.z, d = Math.hypot(dx, dz) || 1, R = MOUNTAIN.peakR + 0.1;
+  if (d < R){ f.x = MOUNTAIN.x + dx / d * R; f.z = MOUNTAIN.z + dz / d * R; }
+}
+function foePlan(f){
+  var box = f.load.filter(function(i){ return i.kind === "box"; })[0], best = null, bd = 1e9;
+  S.items.forEach(function(it){
+    if (it.state !== "ground" || Math.hypot(it.x - MOUNTAIN.x, it.z - MOUNTAIN.z) < MOUNTAIN.peakR + 0.5) return;
+    var d = Math.hypot(it.x - f.x, it.z - f.z) + (box && it.kind === "box" && it.color !== box.color ? 18 * SIZE : 0); if (d < bd){ bd = d; best = it; }
+  });
+  var hs = null, hd = 1e9;
+  if (f.load.length) HOUSES.forEach(function(h){ if (box && h.color !== box.color) return; var d = Math.hypot(h.x - f.x, h.z - f.z); if (d < hd){ hd = d; hs = h; } });
+  if (hs && (f.load.length >= 3 || !best || bd > 18 * SIZE)) f.goal = { house: hs, x: hs.x, z: hs.z };
+  else if (best) f.goal = { item: best, x: best.x, z: best.z };
+  if (!f.goal) return;
+  f.plan = Math.hypot(f.goal.x - f.x, f.goal.z - f.z) < 9 * SIZE ? [{ x: f.goal.x, z: f.goal.z }] : roadPathCenters(f.x, f.z, f.goal.x, f.goal.z);
+  if (f.plan.length > 1 && Math.hypot(f.x - f.plan[1].x, f.z - f.plan[1].z) < 7 * SIZE) f.plan.shift();
+}
+// 台車から荷物を2個まで、まわりにばらまく
+function spill(load, x, z){
+  var n = 0;
+  while (n < 2 && load.length){
+    var it = load.pop(), px = x, pz = z; n++;
+    for (var k = 0; k < 30; k++){
+      var a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 2; px = x + Math.cos(a) * r; pz = z + Math.sin(a) * r;
+      if (Math.abs(px) < HALF - 1 && Math.abs(pz) < HALF - 1 && !houseAt(px, pz) && surfaceAt(px, pz) !== "water" && distToMountain(px, pz) > MOUNTAIN.peakR + 1) break;
+    }
+    it.state = "ground"; it.x = Math.max(1 - HALF, Math.min(HALF - 1, px)); it.z = Math.max(1 - HALF, Math.min(HALF - 1, pz)); it.y = it.kind === "ball" ? 0.55 : 0.5; it.vx = it.vz = it.vy = 0;
+  }
+  return n;
+}
+function bump(){
+  var f = S.foe, dx = S.x - f.x, dz = S.z - f.z, d = Math.hypot(dx, dz);
+  if (d >= 3.5) return;
+  if (d < 0.01){ dx = 1; dz = 0; d = 1; }
+  dx /= d; dz /= d;
+  if (S.bumpT > 0){ // 重ならないように離す
+    var ox = f.x - dx * (3.5 - d), oz = f.z - dz * (3.5 - d); f.x = Math.max(1 - HALF, Math.min(HALF - 1, ox)); f.z = Math.max(1 - HALF, Math.min(HALF - 1, oz)); foeOut(f); return;
+  }
+  S.bumpT = 4; f.stun = 2;
+  var mine = spill(S.load, S.x, S.z), his = spill(f.load, f.x, f.z);
+  S.vx = dx * 4; S.vz = dz * 4; S.wobble = 0.3; if (f.mode === "chase") foeStop(); else f.goal = null;
+  makeBurst((S.x + f.x) / 2, (S.z + f.z) / 2, 0xe8b71c);
+  showBanner(mine ? "💥 " + mine + "個落ちた！" : his ? "💥 敵が" + his + "個落とした！" : "💥 ぶつかった！");
+  addLog("敵とぶつかった。こちらは" + mine + "個、敵は" + his + "個落とした。");
+}
+function foeHit(it){ // 投げた荷物が敵に当たった
+  var f = S.foe; if (!f || f.stun > 0 || it.y > 3 || Math.hypot(it.x - f.x, it.z - f.z) > 2.6) return;
+  it.vx *= -0.2; it.vz *= -0.2; f.stun = 3.5; if (f.mode === "chase") foeStop(); else f.goal = null;
+  var n = spill(f.load, f.x, f.z); showBanner("🎯 命中！" + (n ? " 敵が" + n + "個落とした" : " 敵が止まった")); addLog("投げた" + label(it) + "が敵に当たった！" + (n ? "敵が" + n + "個落とした。" : ""));
+}
+// ---- 空から降る箱 ----
+function planFalls(){
+  var n = (AREA.falls || 6) * 3, gap = 146 / n, out = [];
+  for (var k = 0; k < n; k++) out.push(5 + (k + Math.random() * 0.8) * gap);
+  return out;
+}
+function fallStep(dt){
+  if (S.falls.length && S.elapsed >= S.falls[0]){
+    S.falls.shift();
+    for (var k = 0; k < 200; k++){
+      var x = (Math.random() * 44 - 22) * SIZE, z = (Math.random() * 44 - 22) * SIZE;
+      if (surfaceAt(x, z) === "water" || distToMountain(x, z) < MOUNTAIN.peakR + 1 || houseAt(x, z) || S.items.some(function(i){ return (i.state === "ground" || i.state === "sky") && Math.hypot(i.x - x, i.z - z) < 2.5; })) continue;
+      var c = ["red", "blue", "yellow", "red", "blue", "yellow", "green"][Math.floor(Math.random() * 7)];
+      var it = { id: S.items.length, kind: c === "green" ? "ball" : "box", color: c, hp: 100, state: "sky", x: x, z: z, y: 0, vx: 0, vz: 0, vy: 0, air: AREA.air };
+      S.items.push(it); addItemMesh(it); break;
+    }
+  }
+  S.items.forEach(function(it){
+    if (it.state !== "sky") return;
+    it.air -= dt; it.y = (it.kind === "ball" ? 0.55 : 0.5) + Math.max(0, it.air) * Math.max(0, it.air) * 9;
+    if (it.air <= 0) it.state = "ground";
+  });
 }
 function nearestRoadCell(x, z){
   var bc = null, bd = 1e9;
@@ -797,150 +934,6 @@ function roadPathCenters(fx, fz, tx, tz){
   pts.push({ x: tx, z: tz });
   return pts;
 }
-function botPlanTo(tx, tz, tag){
-  bot.plan = roadPathCenters(S.x, S.z, tx, tz);
-  bot.planIdx = 0; bot.planFor = tag;
-  bot.arriveR = tag.indexOf("house:") === 0 ? 3.6 : 2.4;
-}
-function followPlan(vmax){
-  if (!bot.plan.length || bot.planIdx >= bot.plan.length) return { fwd: 0, turn: 0, arrived: true };
-  if (S.wobble > 0.35) vmax = Math.min(vmax, 1.7);
-  if (bot && bot.carefulT > 0) vmax = Math.min(vmax, 2.2);
-  var p = bot.plan[bot.planIdx];
-  var dist = Math.hypot(p.x - S.x, p.z - S.z);
-  var last = bot.planIdx === bot.plan.length - 1;
-  if (last && dist < 6) vmax = Math.min(vmax, 1.5); // slow down near the goal so the turn radius fits
-  if (last && dist < 4) vmax = Math.min(vmax, 1.0);
-  // waypoint capture: also advance when we have passed the closest approach
-  var wpKey2 = bot.planFor + ":" + bot.planIdx;
-  if (bot.wpKey !== wpKey2){ bot.wpKey = wpKey2; bot.wpMin = dist; }
-  else bot.wpMin = Math.min(bot.wpMin, dist);
-  var passed = !last && bot.wpMin < 5 && dist > bot.wpMin + 1.3;
-  if (dist < (last ? bot.arriveR : 3.2) || passed){
-    bot.planIdx++;
-    if (bot.planIdx >= bot.plan.length) return { fwd: 0, turn: 0, arrived: true };
-    p = bot.plan[bot.planIdx];
-  }
-  var inp = steerTo(p, vmax);
-  // obstacle probe: mountain peak ahead -> swerve
-  var probeX = S.x + Math.cos(S.h) * 3.2, probeZ = S.z + Math.sin(S.h) * 3.2;
-  if (isBlocked(probeX, probeZ)){ inp.turn = inp.turn >= 0 ? -1 : 1; inp.fwd = Math.min(Math.max(inp.fwd, 0.2), 0.35); }
-  return inp;
-}
-function botInput(dt){
-  if (!bot) return { fwd: 0, turn: 0 };
-  if (bot.carefulT > 0) bot.carefulT -= dt;
-  var sp = Math.hypot(S.vx, S.vz);
-  // recovery: if we have been trying to move but barely moving, back out and replan
-  if (bot.recoverT > 0){
-    bot.recoverT -= dt;
-    return { fwd: -0.75, turn: 0.9 };
-  }
-  var busy = bot.phase === "seek" || bot.phase === "deliver";
-  if (busy && sp < 0.35 && bot.wait <= 0) bot.stuckT += dt; else bot.stuckT = Math.max(0, bot.stuckT - dt * 2);
-  // progress check: distance to the CURRENT waypoint must shrink
-  // (distance to the final goal can grow while following a road detour)
-  if (busy && bot.plan.length && bot.planIdx < bot.plan.length && bot.wait <= 0){
-    var wp = bot.plan[bot.planIdx], wpKey = bot.planFor + ":" + bot.planIdx;
-    var wpD = Math.hypot(wp.x - S.x, wp.z - S.z);
-    if (bot.progKey !== wpKey || wpD < bot.progDist - 1){ bot.progKey = wpKey; bot.progDist = wpD; bot.progT = 0; }
-    else {
-      bot.progT = (bot.progT || 0) + dt;
-      if (bot.progT > 4) bot.stuckT = 99;
-    }
-  }
-  if (bot.stuckT > 2.5){
-    bot.stuckT = 0; bot.recoverT = 0.9; bot.progDist = undefined; bot.progT = 0; bot.progKey = null;
-    // same target twice in a row: give up on it for a while so we cannot loop forever
-    if (bot.planFor){
-      var rk = bot.planFor;
-      bot.recCount[rk] = (bot.recCount[rk] || 0) + 1;
-      if (bot.recCount[rk] >= 2 && rk.indexOf("item:") === 0){
-        bot.skipUntil[rk.slice(5)] = S.elapsed + 15;
-        bot.targetItem = null; bot.recCount[rk] = 0;
-        addLog("AI：あの荷物は後回しにする。");
-      }
-      bot.planFor = null;
-    }
-    addLog("AI：詰まったので切り返し中…");
-    return { fwd: -0.75, turn: 0.9 };
-  }
-  var vmax = S.load.length >= 2 ? 3.4 : 4.2;
-  if (bot.phase === "seek"){
-    var anyGround = S.items.some(function(it){ return it.state === "ground"; });
-    if (S.load.length) bot.seekLoadedT = (bot.seekLoadedT || 0) + dt; else bot.seekLoadedT = 0;
-    var nearestPen = 1e9;
-    S.items.forEach(function(it){
-      if (it.state !== "ground") return;
-      var d = Math.hypot(it.x - S.x, it.z - S.z);
-      if (it.kind === "box" && S.load.some(function(l){ return l.kind === "box" && l.color !== it.color; })) d += 15;
-      if (d < nearestPen) nearestPen = d;
-    });
-    if (S.load.length >= 3 || (S.load.length >= 2 && (bot.seekLoadedT > 18 || nearestPen > 20)) || (!anyGround && S.load.length)){
-      bot.phase = "deliver"; bot.planFor = null; bot.seekLoadedT = 0; return { fwd: 0, turn: 0 };
-    }
-    if (!anyGround) return { fwd: 0, turn: 0 };
-    var boxesLeft = S.items.some(function(it){ return it.state === "ground" && it.kind === "box"; });
-    if (!bot.targetItem || bot.targetItem.state !== "ground"){
-      var bd = 1e9; bot.targetItem = null;
-      S.items.forEach(function(it){
-        if (it.state !== "ground") return;
-        if (bot.skipUntil[it.id] && bot.skipUntil[it.id] > S.elapsed) return;
-        var d = Math.hypot(it.x - S.x, it.z - S.z);
-        // prefer same color as boxes already on board
-        if (it.kind === "box" && S.load.some(function(l){ return l.kind === "box" && l.color !== it.color; })) d += 15;
-        // balls roll away in the wind: only take them when boxes are done or very close
-        if (it.kind === "ball" && boxesLeft) d += 30;
-        // items sitting in water are a last resort
-        if (surfaceAt(it.x, it.z) === "water") d += 40;
-        if (d < bd){ bd = d; bot.targetItem = it; }
-      });
-      bot.planFor = null;
-      if (!bot.targetItem) return { fwd: 0, turn: 0 };
-    }
-    var it = bot.targetItem, tag = "item:" + it.id;
-    // a rolling ball invalidates its plan quickly: replan when it moved away
-    if (it.kind === "ball" && bot.plan.length){
-      var endP2 = bot.plan[bot.plan.length - 1];
-      if (Math.hypot(endP2.x - it.x, endP2.z - it.z) > 3) bot.planFor = null;
-    }
-    if (bot.planFor !== tag) botPlanTo(it.x, it.z, tag);
-    var r = followPlan(vmax);
-    if (r.arrived){
-      bot.wait += dt;
-      if (bot.wait > 0.4){ bot.wait = 0; if (bot.targetItem) bot.recCount["item:" + bot.targetItem.id] = 0; doLoad(); bot.targetItem = null; bot.planFor = null; }
-      return { fwd: 0, turn: 0 };
-    }
-    bot.wait = 0;
-    return r;
-  }
-  // deliver: house of the first box on board; balls-only -> nearest house
-  var firstBox = null;
-  S.load.forEach(function(l){ if (!firstBox && l.kind === "box") firstBox = l; });
-  var house = firstBox ? houseFor(firstBox) : null;
-  if (!house){
-    var bd2 = 1e9;
-    HOUSES.forEach(function(hs){ var d = (hs.x - S.x) * (hs.x - S.x) + (hs.z - S.z) * (hs.z - S.z); if (d < bd2){ bd2 = d; house = hs; } });
-  }
-  if (!house || !S.load.length){ bot.phase = "seek"; bot.planFor = null; return { fwd: 0, turn: 0 }; }
-  var htag = "house:" + house.color;
-  if (bot.planFor !== htag) botPlanTo(house.x, house.z, htag);
-  var r2 = followPlan(vmax);
-  if (r2.arrived){ bot.phase = "seek"; bot.planFor = null; }
-  return r2;
-}
-function steerTo(target, vmax){
-  var want = Math.atan2(target.z - S.z, target.x - S.x);
-  var diff = want - S.h;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  var turn = Math.max(-1, Math.min(1, diff * 1.35));
-  var sp = Math.sqrt(S.vx * S.vx + S.vz * S.vz);
-  var effMax = Math.abs(diff) > 0.5 ? vmax * 0.55 : vmax;
-  var fwd = Math.abs(diff) > 1.2 ? 0.15 : (sp < effMax ? 0.85 : 0);
-  return { fwd: fwd, turn: turn };
-}
-
 // ---- 3D ----
 function box(w, h, d, color, x, y, z){
   var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: color }));
@@ -1032,12 +1025,27 @@ function buildCart(){
   var leg = box(0.12, 0.72, 0.12, 0x555555, 1.8, 0.36, 1.1); cartGroup.add(leg);
   var leg2 = box(0.12, 0.72, 0.12, 0x555555, 1.8, 0.36, -1.1); cartGroup.add(leg2);
   scene.add(cartGroup);
+  // 敵の台車：黒い台に赤い角と目
+  foeGroup = new THREE.Group();
+  foeGroup.add(box(4, 0.4, 3, 0x26262e, 0, 0.8, 0)); foeGroup.add(box(0.3, 1, 3, 0xb3261e, 2, 1.1, 0));
+  [-0.8, 0.8].forEach(function(z){ foeGroup.add(box(0.12, 0.42, 0.55, 0xffffff, 2.18, 1.2, z)); foeGroup.add(box(0.14, 0.2, 0.22, 0x111111, 2.22, 1.15, z)); });
+  [-1.1, 1.1].forEach(function(z){ var c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 10), new THREE.MeshBasicMaterial({ color: 0xb3261e })); c.position.set(2, 2, z); foeGroup.add(c); });
+  [[1.1, 1.62], [1.1, -1.62], [-1.1, 1.62], [-1.1, -1.62]].forEach(function(p){ var w = new THREE.Mesh(wg, wm); w.rotation.x = Math.PI / 2; w.position.set(p[0], 0.62, p[1]); foeGroup.add(w); });
+  foeRing = new THREE.Mesh(new THREE.RingGeometry(2.8, 3.4, 32), new THREE.MeshBasicMaterial({ color: 0xd3261e })); foeRing.rotation.x = -Math.PI / 2; foeRing.position.y = 0.12; foeGroup.add(foeRing);
+  var cv = document.createElement("canvas"); cv.width = cv.height = 128; var q = cv.getContext("2d");
+  q.fillStyle = "#b3261e"; q.fillRect(14, 14, 100, 100); q.fillStyle = "#fff"; q.font = "bold 78px sans-serif"; q.textAlign = "center"; q.textBaseline = "middle"; q.fillText("敵", 64, 69);
+  foeTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv) })); foeTag.scale.set(1.8, 1.8, 1); foeTag.position.y = 5; foeGroup.add(foeTag);
+  scene.add(foeGroup);
 }
 function resetCartMesh(){ if (cartGroup) syncMeshes(windVector(0, S.windBase)); }
 function buildItems(){
   Object.keys(itemMeshes).forEach(function(k){ scene.remove(itemMeshes[k]); });
   itemMeshes = {};
-  S.items.forEach(function(it){
+  Object.keys(skyRings).forEach(function(k){ scene.remove(skyRings[k]); }); skyRings = {};
+  S.items.forEach(addItemMesh);
+}
+function addItemMesh(it){
+    if (!scene) return;
     var m;
     if (it.kind === "ball"){
       m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: BOX_COLORS.green }));
@@ -1045,7 +1053,9 @@ function buildItems(){
       m = box(1, 1, 1, BOX_COLORS[it.color], 0, 0, 0);
     }
     m.userData.itemId = it.id; scene.add(m); itemMeshes[it.id] = m;
-  });
+    if (it.state === "sky"){
+      var g = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.7, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); g.rotation.x = -Math.PI / 2; g.position.set(it.x, 0.14, it.z); scene.add(g); skyRings[it.id] = g;
+    }
 }
 function slotPos(i){
   return { x: (i % 3 - 1) * 1.3, y: 1.35 + Math.floor(i / 3) * 1.05, z: 0 };
@@ -1057,7 +1067,12 @@ function syncMeshes(wv){
   cartGroup.rotation.z = Math.sin((S.elapsed || 0) * 9) * S.wobble * 0.06 + S.wobble * 0.05;
   var sp = Math.sqrt(S.vx * S.vx + S.vz * S.vz);
   if (wheelL){ wheelL.rotation.y += sp * 0.03; wheelR.rotation.y += sp * 0.03; }
+  if (S.foe){
+    var f = S.foe; foeGroup.position.set(f.x, 0, f.z); foeGroup.rotation.y = -f.h; foeGroup.rotation.z = f.stun > 0 ? Math.sin(S.elapsed * 30) * 0.12 : 0;
+    foeRing.visible = f.mode === "chase"; foeTag.scale.setScalar(f.mode === "chase" ? 2.6 : 1.8);
+  }
   S.items.forEach(function(it){
+    var sr = skyRings[it.id]; if (sr) sr.visible = it.state === "sky";
     var m = itemMeshes[it.id]; if (!m) return;
     if (it.state === "done"){ m.visible = false; return; }
     m.visible = true;
@@ -1065,6 +1080,8 @@ function syncMeshes(wv){
     if (it.state === "cart"){
       var idx = S.load.indexOf(it), p = slotPos(idx);
       m.position.set(p.x, p.y, p.z); cartGroup.add(m);
+    } else if (it.state === "foe"){
+      var fp = slotPos(S.foe.load.indexOf(it)); m.rotation.set(0, 0, 0); m.position.set(fp.x, fp.y, fp.z); foeGroup.add(m);
     } else if (it.state === "held"){
       m.position.set(-2.4, 1.7, 0); cartGroup.add(m);
     } else {
@@ -1139,21 +1156,14 @@ els.startBtn.addEventListener("click", function(){
   S.running = true; setCover(false);
   addLog("スタート！風向きと道路の滑りに注意。");
 });
-els.newBtn.addEventListener("click", function(){ bot = null; gained = null; els.botBtn.textContent = "AIのお手本を見る"; newGame(); });
+els.newBtn.addEventListener("click", function(){ gained = null; newGame(); });
 els.camBtn.addEventListener("click", function(){
   camMode = camMode === "back" ? "top" : "back";
   els.camBtn.textContent = camMode === "back" ? "真上から見る" : "後ろから見る";
 });
-els.botBtn.addEventListener("click", function(){
-  if (bot){ bot = null; S.botMode = false; els.botBtn.textContent = "AIのお手本を見る"; addLog("AIデモを止めた。"); return; }
-  if (!S || S.over) newGame();
-  bot = makeBot(); S.running = true; S.botMode = true; S.botUsed = true; setCover(false);
-  els.botBtn.textContent = "お手本を止める";
-  addLog("AIが運び始めた。散らばった箱を拾って、色の家へ届けるよ。");
-});
 els.recBtn.addEventListener("click", function(){
   if (!S) return;
-  var rec = { game: "hakobu-v2", player: "human", date: new Date().toISOString(),
+  var rec = { game: "hakobu-v2", player: "human", foeScore: S.foe.score, date: new Date().toISOString(),
     score: S.score, delivered: S.delivered, elapsed: Math.round(S.elapsed), events: events,
     disaster: S.disaster, mapSeed: S.seed, mapGenerated: S.generatedMap, map: getMap() };
   var blob = new Blob([JSON.stringify(rec, null, 2)], { type: "application/json" });
