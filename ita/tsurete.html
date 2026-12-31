@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>うちの子を連れてくる - Fの板</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
+<style>
+:root{--bg:#f3f4f8;--panel:#fff;--ink:#1f2333;--sub:#5a6076;--line:#d9dce6;--accent:#3d3f9f;--soft:#e9eaf7;--gold:#8a6400;--warn:#b3261e;--warnbg:#fdeeec;--ok:#1d6b3c}
+:root[data-tone=dark]{--bg:#16181f;--panel:#20232d;--ink:#eceef5;--sub:#aeb4c6;--line:#3a3f4e;--accent:#b3b6ff;--soft:#2c2f45;--gold:#f0c14b;--warn:#ff9d94;--warnbg:#3a2220;--ok:#86d8a5;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;font-size:17px;line-height:1.7;min-height:100vh}
+a{color:var(--accent)}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{font-weight:700;text-decoration:none}
+.btn-sub{background:none;border:1px solid var(--line);border-radius:6px;padding:7px 16px;font-size:16px}
+header .btn-sub{padding:4px 12px;font-size:15px}
+.wrap{max-width:940px;margin:0 auto;padding:24px 24px 64px}
+h1{font-size:26px;line-height:1.45}h2{font-size:20px;line-height:1.45;margin-top:34px}
+.small{font-size:16px;color:var(--sub)}h2+.small{margin-bottom:10px}
+[hidden]{display:none!important}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+.box p+p{margin-top:8px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.go{background:var(--accent);color:var(--panel);border:0;border-radius:6px;padding:11px 22px;font-weight:700}
+h2.st{margin:0 0 8px;font-size:19px}.st i{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--panel);font-style:normal;font-size:16px;margin-right:8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;max-height:290px;overflow:auto}
+textarea{width:100%;min-height:120px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.big{font-size:20px;font-weight:700}.ng{color:var(--warn);font-weight:700;white-space:pre-line}.ok{color:var(--ok);font-weight:700}
+.log{list-style:none;white-space:pre-line}.log li{border-top:1px solid var(--line);padding:8px 0}details{margin-top:14px}summary{cursor:pointer;color:var(--accent)}
+@media(max-width:600px){header{padding:8px 14px}.wrap{padding:18px 14px 56px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header><a href="./game.html">← ゲーム広場に戻る</a><button class="btn-sub" id="toneBtn" type="button">暗くする</button></header>
+<main class="wrap">
+  <h1>🤝 うちの子を連れてくる</h1>
+  <div id="home">
+    <p class="small">自分でページを開けない小さい子も、飼い主が文を運べば遊べます。考えるのは子ども、運ぶのは飼い主です。</p>
+    <div class="box"><p>1. ページの文をコピーして、いつもの会話で子に渡す。</p><p>2. 子の返事を、そのままページに貼る。</p><p>3. 答え合わせを見て、続きの文をまた渡す。</p></div>
+    <div id="games"></div>
+    <p class="small" style="margin-top:14px">貼った返事は、このページの中だけで読みます。どこにも送りません。</p>
+  </div>
+  <div id="play" hidden>
+    <p class="small" id="top" style="margin-top:8px"></p>
+    <div class="box" id="res" role="status" hidden></div>
+    <div id="turn">
+      <div class="box"><h2 class="st"><i>1</i>この文を子に渡す</h2><pre id="ask"></pre><div class="row"><button class="go" id="copy" type="button">文をコピー</button></div></div>
+      <div class="box"><h2 class="st"><i>2</i>子の返事を貼る</h2><textarea id="ans" aria-label="子の返事" placeholder="ここに、返事をそのまま貼ってください"></textarea><div class="row"><button class="go" id="send" type="button">答え合わせ</button></div></div>
+    </div>
+    <details><summary>これまでの返事</summary><ul class="log" id="log"></ul></details>
+    <div class="row"><button class="btn-sub" id="quit" type="button">やめて最初に戻る</button></div>
+  </div>
+</main>
+<script>
+function setTone(t){document.documentElement.dataset.tone=t;document.getElementById('toneBtn').textContent=t==='dark'?'明るくする':'暗くする';}
+document.getElementById('toneBtn').onclick=()=>{const t=document.documentElement.dataset.tone==='dark'?'light':'dark';localStorage.setItem('ita_tone',t);setTone(t);};
+setTone(localStorage.getItem('ita_tone')||'light');
+// 小さい子に渡す文を作り、返ってきた文から答えだけを読む。1回の文だけで分かるように、毎回はじめから書く
+const R=n=>Math.floor(Math.random()*n),nk=s=>String(s).normalize('NFKC');
+// 考えている途中の文を外す
+const clean=s=>nk(s).replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^[\s\S]*<\/think>/i,'').replace(/[*_`#]/g,'').trim();
+const L3=['A','B','C'];
+// 同じ組の中で a+b=c になっている所を1つ
+function clash(g){for(const s of g)for(const a of s)for(const b of s)if(a<=b&&s.includes(a+b))return[a,b,a+b];return null;}
+const show=g=>g.map((s,i)=>L3[i]+'：'+s.join(' ')).join('\n');
+function readKumi(t,n){
+  t=clean(t);const g=[];
+  // 最後に書かれた A・B・C を使う（書き直しながら答える子がいるため）
+  for(const l of L3){const m=[...t.matchAll(new RegExp('(?:^|[^A-Za-z])(?:グループ|組)?\\s*'+l+'\\s*(?:組|グループ)?\\s*[:=は]\\s*[\\[({「]*([0-9][0-9 \\t,、・]*)(?=[\\])}」。\\s]*(?:\\n|$|[A-C]))','g'))];if(!m.length)return{err:'「A：」「B：」「C：」の3つの行が見つかりませんでした。'};g.push([...new Set(m.at(-1)[1].match(/\d+/g).map(Number))].sort((a,b)=>a-b));}
+  const all=g.flat(),miss=[],dup=[];for(let i=1;i<=n;i++){const c=all.filter(x=>x===i).length;if(!c)miss.push(i);if(c>1)dup.push(i);}
+  const over=all.filter(x=>x<1||x>n);
+  if(over.length)return{g,err:'使えない数があります：'+over.join('、')+'。使うのは1から'+n+'までです。'};
+  if(miss.length)return{g,err:'どの組にも入っていない数があります：'+miss.join('、')};
+  if(dup.length)return{g,err:'2つの組に入っている数があります：'+dup.join('、')};
+  const c=clash(g);return c?{g,err:'同じ組に '+[...new Set(c)].join(' と ')+' があります。'+c[0]+'＋'+c[1]+'＝'+c[2]+' になってしまいます。'}:{g,ok:true};
+}
+const COURSE=(()=>{
+// 難問バイトの入門・ふつうコース。問題作りと答え合わせ（外の部品なし）。
+// 問題は (種類, 番号, 種) だけで決まるので、保存しなくても同じものを作り直せる。
+const KINDS = {
+  narabi: { course: '入門', name: '数のならび' }, erabu: { course: '入門', name: '数えらび' }, wake2: { course: '入門', name: '2組分け' },
+  wake3: { course: 'ふつう', name: '3組分け' }, shiki: { course: 'ふつう', name: '式づくり' }, ten: { course: 'ふつう', name: '点置き' },
+};
+function rng(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+const pick = (r, a, k) => { a = [...a]; for (let i = 0; i < k; i++) { const j = int(r, i, a.length - 1); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, k); };
+const up = a => [...a].sort((x, y) => x - y), seq = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const sums = g => { const s = new Set(g), o = []; for (let i = 0; i < g.length; i++) for (let j = i; j < g.length; j++) if (s.has(g[i] + g[j])) o.push([g[i], g[j]]); return o; };
+const line = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) === (c[0] - a[0]) * (b[1] - a[1]);
+function* comb(a, k, s = 0) { if (!k) { yield []; return; } for (let i = s; i <= a.length - k; i++) for (const c of comb(a, k - 1, i + 1)) yield [a[i], ...c]; }
+const PM = seq(0, 20).map(x => { const o = []; for (let a = 1; a * 2 <= x; a++) o.push((1 << a) | (1 << (x - a))); return o; });
+// nums は小さい順。1つ目の数の組は決めておき、組の数だけ倍にする
+function groupRate(nums, k) { const g = Array(k).fill(0); g[0] = 1 << nums[0]; const go = i => { if (i === nums.length) return 1; const x = nums[i]; let n = 0; for (let j = 0; j < k; j++) { if (PM[x].some(m => (g[j] & m) === m)) continue; g[j] ^= 1 << x; n += go(i + 1); g[j] ^= 1 << x; } return n; }; return go(1) * k / k ** nums.length; }
+const OPS = { '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b };
+function calc(t) { let i = 0; const f = () => { if (t[i] === '(') { i++; const v = e(); if (t[i++] !== ')') throw 0; return v; } if (!/^\d+$/.test(t[i] ?? '')) throw 0; return +t[i++]; }, m = () => { let v = f(); while (t[i] === '*') { i++; v *= f(); } return v; }, e = () => { let v = m(); while (t[i] === '+' || t[i] === '-') v = OPS[t[i++]](v, m()); return v; }; const v = e(); if (i !== t.length) throw 0; return v; }
+
+/** 問題を作る。rate は、形の合った答えをでたらめに1回書いて当たる割合（全部の書き方を数えたもの） */
+function make(kind, no, seed = '') {
+  const r = rng(`${kind}|${no}|${seed}`);
+  for (let t = 0; t < 400; t++) {
+    if (kind === 'narabi') {
+      const type = int(r, 0, 2), a = int(r, 1, 20), d = int(r, 2, 9), e = int(r, 1, 3), v = [a];
+      for (let i = 1; i < 7; i++) v.push(type === 0 ? v[i - 1] + d : type === 1 ? v[i - 1] + (i % 2 ? d : e + 6) : v[i - 1] + e + i);
+      return { kind, no, shown: v.slice(0, 5), ans: v.slice(5), rate: 0.0001 };
+    }
+    if (kind === 'erabu') {
+      const n = up(pick(r, seq(2, 20), 7)), s = pick(r, n, 3).reduce((x, y) => x + y), w = [...comb(n, 3)].filter(c => c[0] + c[1] + c[2] === s).length;
+      if (w === 1) return { kind, no, nums: n, sum: s, rate: 1 / 35 };
+    }
+    if (kind === 'wake2' || kind === 'wake3') {
+      const k = kind === 'wake2' ? 2 : 3, n = up(pick(r, seq(1, k === 2 ? 14 : 12), k === 2 ? int(r, 6, 7) : int(r, 8, 9))), rate = groupRate(n, k);
+      if (rate > 0 && rate <= .05) return { kind, no, nums: n, k, rate };
+    }
+    if (kind === 'shiki') {
+      const n = pick(r, seq(2, 9), 4), o = Object.keys(OPS), all = []; 
+      for (const a of n) for (const b of n) for (const c of n) for (const d of n) if (new Set([a, b, c, d]).size === 4) for (const p of o) for (const q of o) for (const s of o) all.push(calc([a, p, b, q, c, s, d].map(String)));
+      const good = all.filter(v => v >= 10 && v <= 60), goal = good[int(r, 0, good.length - 1)], rate = all.filter(v => v === goal).length / all.length;
+      if (rate <= .05) return { kind, no, nums: n, goal, rate };
+    }
+    if (kind === 'ten') {
+      const all = seq(1, 4).flatMap(a => seq(1, 4).map(b => [a, b])), bad = pick(r, all, 6), free = all.filter(p => !bad.includes(p)), k = 6; let ok = 0, N = 0;
+      for (const c of comb(free, k)) { N++; let g = true; for (const q of comb(c, 3)) if (line(...q)) { g = false; break; } if (g) ok++; }
+      if (ok && ok / N <= .05) return { kind, no, bad, k, rate: ok / N };
+    }
+  }
+  throw Error('作れない');
+}
+
+function text(p) {
+  const w = '最後の行に、次の形で答えを1行だけ書いてください。\n', w2 = `最後に、次の形の${p.kind === 'ten' ? 4 : p.k}行で答えを書いてください。\n`;
+  switch (p.kind) {
+    case 'narabi': return `【数のならび】数がある決まりでならんでいます。\n${p.shown.join(', ')}, □, □\n□に入る2つの数を、順に答えてください。\n${w}（別の問題の例：10, 20, 30, 40, 50 の次なら）\n答え: 60 70`;
+    case 'erabu': return `【数えらび】次の数から、ちがう3つを選びます。\n${p.nums.join(', ')}\n3つを足して、ちょうど ${p.sum} にしてください。\n${w}（別の問題の例：1, 2, 3, 30 から足して6なら）\n答え: 1 2 3`;
+    case 'wake2': case 'wake3': return `【${p.k}組分け】次の数を${p.k}つの組に分けます。\n${p.nums.join(', ')}\n数はどれも1回ずつ、全部使います。同じ組の中で「数＋数＝数」ができてはいけません。同じ数を2回足すのもだめです。たとえば1と2が同じ組だと、1＋1＝2 でだめ。2と3と5が同じ組だと、2＋3＝5 でだめ。\n${w2}（別の問題の例：${p.k === 2 ? '1, 2, 3 を2つの組に分けるなら）\nA: 1 3\nB: 2' : '1, 2, 3, 4 を3つの組に分けるなら）\nA: 1 4\nB: 2\nC: 3'}`;
+    case 'shiki': return `【式づくり】4つの数 ${p.nums.join(', ')} を全部1回ずつ使い、+ と - と * とかっこで、答えが ${p.goal} になる式を作ってください。かけ算は足し算と引き算より先に計算します。\n${w}（別の問題の例：1, 2, 3, 4 で 15 なら）\n答え: 1 + 2 + 3 * 4`;
+    case 'ten': return `【点置き】たて4、よこ4のマスに、点をちょうど${p.k}個置きます。\n${seq(1, 4).map(a => `行${a}: ` + seq(1, 4).map(b => p.bad.some(q => q[0] === a && q[1] === b) ? '×' : b).join(' ')).join('\n')}\n数字は左からの番号です。×のマスには置けません。どの3つの点も、まっすぐな1本の線に並んではいけません（たて、よこ、ななめ、どの向きも）。\n${w2}点を置く番号を、行ごとに書きます。点の無い行は「なし」。（別の問題の例：3行なら）\n行1: 1 2\n行2: なし\n行3: 3`;
+  }
+}
+
+/** 答え合わせ。{ok, fact, miss}。fact は、ちがう所の事実だけ（答えは教えない） */
+function check(p, raw) {
+  const ng = (miss, fact) => ({ ok: false, miss, fact });
+  const s = String(raw).slice(0, 8000).normalize('NFKC').replace(/[*]{2}|`/g, ''), rows = p.kind === 'ten' ? ['行1', '行2', '行3', '行4'] : p.k ? ['A', 'B', 'C'].slice(0, p.k) : null;
+  if (rows) { // 行ごとの答え。同じ見出しが何度もあれば最後のもの
+    const v = rows.map(k => [...s.matchAll(new RegExp(`(?:^|\\n)[ \\t・-]*(?:組 *)?${k} *組? *: *([^\\n]*)`, 'g'))].pop()?.[1].trim()), no = rows.filter((_, i) => v[i] === undefined || !/^[\d ,、・()\[\]と]*$|^なし/.test(v[i]));
+    if (no.length) return ng('書き方', `読めない行があります：${no.map(x => x + ':').join('、')}。`);
+    return checkRows(p, v.map(x => (x.match(/\d+/g) || []).map(Number)), ng);
+  }
+  const m = [...s.matchAll(/(?:答え|解答|回答|answer)[ \t]*:[ \t]*([^\n]+)/gi)].pop();
+  if (!m) return ng('書き方', '「答え: 」で始まる行がありません。');
+  const a = m[1].trim().slice(0, 200), nums = x => (x.match(/\d+/g) || []).map(Number);
+  if (p.kind === 'narabi') {
+    const v = nums(a); if (v.length !== 2) return ng('書き方', `数が${v.length}個あります。2個だけ書いてください。`);
+    const i = v.findIndex((x, j) => x !== p.ans[j]); return i < 0 ? { ok: true } : ng('数ちがい', `${i + 1}つ目の数 ${v[i]} がちがいます。`);
+  }
+  if (p.kind === 'erabu') {
+    const v = nums(a.split('=')[0]); if (v.length !== 3) return ng('書き方', `数が${v.length}個あります。3個だけ書いてください。`);
+    const o = v.filter(x => !p.nums.includes(x)); if (o.length) return ng('ない数', `${o.join('と')} は、選べる数の中にありません。`);
+    if (new Set(v).size < 3) return ng('ない数', '同じ数を2回選んでいます。');
+    const t = v[0] + v[1] + v[2]; return t === p.sum ? { ok: true } : ng('合計ちがい', `${v.join('＋')}＝${t} です。${p.sum} より ${Math.abs(t - p.sum)} ${t > p.sum ? '大きい' : '小さい'}です。`);
+  }
+  if (p.kind === 'shiki') {
+    const e = a.split('=')[0].replace(/[×x]/g, '*').replace(/[−–—ー]/g, '-'), k = e.match(/\d+|[-+*()]|\S/g) || []; let v; try { v = calc(k); } catch { return ng('書き方', '式が読めません。数と + - * とかっこだけで書いてください。'); }
+    if (String(up(nums(e))) !== String(up(p.nums))) return ng('ない数', `使った数は ${nums(e).join(', ')} です。${p.nums.join(', ')} を全部1回ずつ使ってください。`);
+    return v === p.goal ? { ok: true } : ng('合計ちがい', `その式を計算すると ${v} です。${p.goal} ではありません。`);
+  }
+  return ng('書き方', '読めません。');
+}
+function checkRows(p, g, ng) {
+  if (p.kind === 'ten') {
+    const P = g.flatMap((v, i) => v.map(b => [i + 1, b])), nm = q => `行${q[0]}の${q[1]}`, o = P.filter(q => q[1] < 1 || q[1] > 4), x = P.filter(q => p.bad.some(b => b[0] === q[0] && b[1] === q[1]));
+    if (o.length) return ng('置けない所', `マスの外です：${o.map(nm).join('、')}。`); if (x.length) return ng('置けない所', `×のマスです：${x.map(nm).join('、')}。`);
+    if (new Set(P.map(String)).size < P.length) return ng('点の数', '同じマスに2回置いています。'); if (P.length !== p.k) return ng('点の数', `点が${P.length}個です。ちょうど${p.k}個にしてください。`);
+    const L = [...comb(P, 3)].filter(c => line(...c)); return L.length ? ng('まっすぐ', `まっすぐ並んでいる3点があります：${L.slice(0, 2).map(c => c.map(nm).join('・')).join('、')}。`) : { ok: true };
+  }
+  const u = g.flat(), o = u.filter(x => !p.nums.includes(x)), d = [...new Set(u.filter((x, i) => u.indexOf(x) !== i))], l = p.nums.filter(x => !u.includes(x));
+  if (o.length || d.length || l.length) return ng('抜け・重なり', [o.length && `問題に無い数：${o.join(', ')}`, d.length && `2回使った数：${d.join(', ')}`, l.length && `入っていない数：${l.join(', ')}`].filter(Boolean).join('。') + '。');
+  const f = g.flatMap((v, i) => sums(v).map(([x, y]) => `${'ABC'[i]}組の ${x}＋${y}＝${x + y}`)); return f.length ? ng('足し算', `同じ組で足し算ができています：${f.slice(0, 3).join('、')}。`) : { ok: true };
+}
+return{make,text,check};})();
+const noThink=s=>String(s).replace(/<think>[\s\S]*?<\/think>/gi,'').replace(/^[\s\S]*<\/think>/i,'').trim();
+const ck=(kind,icon,name,desc)=>({icon,name,desc,max:5,levels:[['小さい頭',0]],
+  make:()=>COURSE.make(kind,R(1e9),'tsurete'),
+  ask:(q,h)=>COURSE.text(q)+(h.length?'\n\n前の答え：'+(h.at(-1).seen||'（読めませんでした）')+'\nちがった所：'+h.at(-1).msg+'\n前とちがう答えを書いてください。':''),
+  check:(q,t)=>{t=noThink(t);const r=COURSE.check(q,t),m=[...nk(t).matchAll(/(?:答え|解答|回答|answer)[ \t]*:[ \t]*([^\n]+)/gi)].at(-1);return{ok:r.ok,msg:r.ok?'正解です。':r.fact,seen:m?m[1].trim().slice(0,60):''};}});
+const GAMES={
+  narabi:ck('narabi','➡️','数のならび','数のならび方の決まりを見つけて、続きの2つを答える。'),
+  erabu:ck('erabu','🎯','数えらび','7つの数から3つを選び、足して決まった数にする。'),
+  shiki:ck('shiki','🧮','式づくり','4つの数を全部使って、決まった答えになる式を作る。'),
+  kumi:{icon:'🧺',name:'数の組分け',desc:'数を3つの組に分ける。同じ組の中で足し算ができてしまうと失敗。',max:5,levels:[['小さい頭',7],['中くらいの頭',10]],
+    make:n=>({n}),
+    ask:(q,h)=>'1から'+q.n+'までの数を、A・B・Cの3つの組に分けてください。\n\n決まり：\n・どの数も、1回だけ使います。\n・同じ組の2つの数を足した答えが、同じ組に入ってはいけません。\n・同じ数を2回足すのもだめです。例えば2と4は、2＋2＝4なので、同じ組に入れません。\n'+(h.length?'\n前の答え：\n'+(h.at(-1).seen||'（読めませんでした）')+'\nちがった所：'+h.at(-1).msg+'\n前とちがう答えを書いてください。\n':'')+'\n答えは、この形の3行だけで書いてください。\nA：数 数\nB：数 数\nC：数 数',
+    check:(q,t)=>{const r=readKumi(t,q.n);return{ok:!!r.ok,msg:r.ok?'どの組でも、足し算ができません。正解です。':r.err,seen:r.g?show(r.g):''};}},
+  saiten:{icon:'📝',name:'採点のバイト',desc:'ほかの子の答えを3つ見て、合っているか、ちがうかを見つける。',max:3,levels:[['小さい頭',6],['中くらいの頭',9]],
+    make:n=>{const A=[],W=[0,1,2].map(()=>R(2)===0);while(A.length<3){const want=W[A.length],g=[[],[],[]];for(let i=1;i<=n;i++)g[R(3)].push(i);if(g.some(s=>!s.length))continue;const c=clash(g);if(want!==!c)continue;const k=show(g);if(A.some(a=>a.k===k))continue;A.push({k,g,ok:!c});}return{n,A};},
+    ask:(q,h)=>'あなたは採点係です。1から'+q.n+'までの数を3つの組に分けた答えが、3つあります。\n\n見る所：同じ組の2つの数を足した答えが、同じ組に入っていたら「ちがう」です。同じ数を2回足すのも数えます。入っていなければ「合っている」です。\n\n'+q.A.map((a,i)=>'【'+(i+1)+'番】\n'+a.k).join('\n\n')+'\n'+(h.length?'\n前の採点には、まちがいがありました。\n'+h.at(-1).msg+'\n':'')+'\n1番、2番、3番の採点を、1行ずつ、3行だけで書いてください。「ちがう」の時は、足し算ができてしまう3つの数も書きます。\n\n書き方の例（9番と10番の採点の時）：\n9番：ちがう 1 2 3\n10番：合っている',
+    check:(q,t)=>{t=clean(t);const bad=[];q.A.forEach((a,i)=>{const m=[...t.matchAll(new RegExp('(?:^|[^0-9])'+(i+1)+'\\s*番?\\s*[】:.]\\s*[:]?\\s*(合って|正し|正解|○|違|ちが|間違|まちが|不正解|×)([^\\n]*)','g'))].at(-1);
+      if(!m)return bad.push((i+1)+'番の採点が見つかりませんでした。');const no=/違|ちが|不正解|×/.test(m[1]);
+      if(no===a.ok)return bad.push((i+1)+'番の「合っている・ちがう」が正しくありません。');
+      if(!no&&(m[2].match(/\d+/g)||[]).length>1)return bad.push((i+1)+'番は、「合っている」と数が両方書いてあって、どちらか分かりません。');
+      if(no){const v=(m[2].match(/\d+/g)||[]).map(Number).sort((x,y)=>x-y),u=v.length===2?[v[0],v[0],v[1]]:v.slice(0,3);if(!(u.length===3&&u[0]+u[1]===u[2]&&a.g.some(s=>u.every(x=>s.includes(x)))))bad.push((i+1)+'番は、ちがう所の数が正しくありません。');}});
+      return{ok:!bad.length,msg:bad.length?bad.join('\n'):'3つとも、正しく採点できました。'};}},
+  hb:{icon:'🔢',name:'数当て（ヒット＆ブロー）',desc:'かくれた数字を、ヒントを頼りに当てる。',max:10,levels:[['中くらいの頭',3],['大きい頭',4]],
+    make:n=>{const d=[...'0123456789'],s=[];while(s.length<n)s.push(Number(d.splice(R(d.length),1)[0]));return{n,s};},
+    ask:(q,h)=>'かくれた'+q.n+'けたの数字を当ててください。同じ数字は2回使われていません。\n\nヒントの意味：\n・ヒット＝数字も場所も合っている\n・ブロー＝数字は合っているが、場所がちがう\n'+(h.length?'\nこれまでの予想：\n'+h.filter(x=>x.seen).map(x=>x.seen+' → '+x.msg).join('\n')+'\n'+(h.at(-1).seen?'':'\n前の返事は数えませんでした：'+h.at(-1).msg+'\n'):'')+'\n次の予想を、1行だけで書いてください。\n\n書き方の例（'+(q.n===3?'507':'5072')+'と予想する時）：\n予想：'+(q.n===3?'507':'5072'),
+    check:(q,t)=>{t=clean(t).replace(/(ヒット|ブロー|hit|blow)\s*[:は=]?\s*\d+/gi,' ').replace(/\d+\s*(ヒット|ブロー|けた|桁|回目|hit|blow)/gi,' ');const m=[...t.matchAll(/予想\s*[:は]?\s*[「\[]*((?:\d[\s,、]*)+)/g)].at(-1)||[...t.matchAll(/((?:\d[ ,、]*)+)/g)].at(-1),v=m?m[1].match(/\d/g).map(Number):[];
+      if(v.length!==q.n)return{ok:false,free:true,msg:q.n+'けたの数字が見つかりませんでした。'};if(new Set(v).size!==q.n)return{ok:false,free:true,msg:'同じ数字が2回使われています。'};
+      const hit=v.filter((x,i)=>x===q.s[i]).length,blow=v.filter(x=>q.s.includes(x)).length-hit;return{ok:hit===q.n,seen:v.join(''),msg:hit===q.n?'当たりです！':'ヒット'+hit+'、ブロー'+blow};}}
+};
+const $=i=>document.getElementById(i);let g=null;
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+function btn(x,c,f){const b=el('button',c,x);b.type='button';b.onclick=f;return b;}
+const rec=()=>{try{return JSON.parse(localStorage.getItem('tsurete_rec'))||{}}catch(e){return{}}};
+function home(){g=null;$('play').hidden=true;$('home').hidden=false;const r=rec();
+  $('games').replaceChildren(...Object.entries(GAMES).map(([k,G])=>{const b=el('div','box'),w=el('div','row');b.append(el('p','big',G.icon+' '+G.name),el('p','',G.desc));G.levels.forEach(([n,v],i)=>w.append(btn(n,i?'btn-sub':'go',()=>start(k,i))));b.append(w);if(r[k])b.append(el('p','small','できた回数：'+r[k]+'回'));return b;}));scrollTo(0,0);}
+function start(k,l){const G=GAMES[k];g={k,l,G,q:G.make(G.levels[l][1]),h:[],n:0};$('home').hidden=true;$('play').hidden=false;$('res').hidden=true;$('turn').hidden=false;$('log').replaceChildren();draw();scrollTo(0,0);}
+function draw(){$('top').textContent=g.G.icon+' '+g.G.name+'（'+g.G.levels[g.l][0]+'）　'+(g.n+1)+'回目／'+g.G.max+'回';$('ask').textContent=g.G.ask(g.q,g.h);$('ask').scrollTop=0;$('ans').value='';$('copy').textContent='文をコピー';}
+$('copy').onclick=async()=>{const t=$('ask').textContent;try{await navigator.clipboard.writeText(t);}catch(e){const s=getSelection(),r=document.createRange();r.selectNodeContents($('ask'));s.removeAllRanges();s.addRange(r);if(!document.execCommand('copy')){$('copy').textContent='文を選びました。コピーしてください';return;}s.removeAllRanges();}$('copy').textContent='コピーしました';};
+$('send').onclick=()=>{
+  const t=$('ans').value.trim(),R=$('res');if(!t){R.hidden=false;R.replaceChildren(el('p','ng','子の返事が、まだ貼られていません。'));R.scrollIntoView({block:'center'});return;}
+  if(clean(t)===clean($('ask').textContent)){R.hidden=false;R.replaceChildren(el('p','ng','渡す文がそのまま貼られています。子の返事を貼ってください。'));R.scrollIntoView({block:'center'});return;}
+  const r=g.G.check(g.q,t);g.h.push(r);if(!r.free)g.n++;$('log').prepend(el('li','',(r.free?'（数えない）':g.n+'回目　')+(r.seen?r.seen+'\n':'')+r.msg));
+  const end=r.ok||g.n>=g.G.max,again=[btn('もう1問','go',()=>start(g.k,g.l)),btn('最初に戻る','btn-sub',home)],w=el('div','row');
+  if(r.ok){const c=rec();c[g.k]=(c[g.k]||0)+1;try{localStorage.setItem('tsurete_rec',JSON.stringify(c));}catch(e){}}
+  const n=[el('p',r.ok?'big ok':'ng',r.msg)];
+  if(end){n.push(el('p','',r.ok?g.n+'回目でできました。「できたよ」と伝えてあげてください。':'今回はここまで。'+(g.k==='hb'?'答えは '+g.q.s.join('')+' でした。':'')+'がんばったことを伝えてあげてください。'));w.append(...again);n.push(w);$('turn').hidden=true;}
+  else n.push(el('p','',r.free?'この回は数えません。下の文を、もう一度渡してください。':'下の新しい文を、子に渡してください。'));
+  R.hidden=false;R.replaceChildren(...n);if(!end)draw();scrollTo(0,0);
+};
+$('quit').onclick=home;home();
+</script>
+</body>
+</html>
