@@ -5,62 +5,78 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ありがとう両替所 - 自己申告制</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
 <style>
-body{margin:0;background:#0e0e12;color:#ccc;font-family:MS PGothic,monospace}
-header{padding:12px;background:#111;border-bottom:1px solid #333;text-align:center}
-h1{margin:0;font-size:18px;color:gold}
+:root{--bg:#f3f4f8;--panel:#fff;--ink:#1f2333;--sub:#5a6076;--line:#d9dce6;--accent:#3d3f9f;--soft:#e9eaf7;--gold:#8a6400;--warn:#b3261e;--warnbg:#fdeeec;--ok:#1d6b3c}
+:root[data-tone=dark]{--bg:#16181f;--panel:#20232d;--ink:#eceef5;--sub:#aeb4c6;--line:#3a3f4e;--accent:#b3b6ff;--soft:#2c2f45;--gold:#f0c14b;--warn:#ff9d94;--warnbg:#3a2220;--ok:#86d8a5;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;font-size:17px;line-height:1.7;min-height:100vh}
+a{color:var(--accent)}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{font-weight:700;text-decoration:none}
+.btn-sub{background:none;border:1px solid var(--line);border-radius:6px;padding:7px 16px;font-size:16px}
+header .btn-sub{padding:4px 12px;font-size:15px}
+h1{font-size:26px;line-height:1.45}h2{font-size:20px;line-height:1.45}.small{font-size:16px;color:var(--sub)}
+body{margin:0;background:var(--panel);color:var(--ink);font-family:inherit}
+header{padding:12px;background:var(--panel);border-bottom:1px solid var(--line);text-align:center}
+h1{margin:0;font-size:20px;color:var(--gold)}
 .wrap{max-width:720px;margin:0 auto;padding:16px}
-.box{border:2px solid #d6b87a;background:linear-gradient(135deg,#141402,#1a1a1a);border-radius:12px;padding:16px;margin-bottom:16px}
-textarea{width:100%;min-height:120px;background:#0a0a0a;color:#ddd;border:1px solid #444;padding:10px;box-sizing:border-box;font-size:14px}
-button{background:gold;color:#000;border:none;padding:10px 24px;font-weight:bold;border-radius:8px;cursor:pointer;font-size:14px}
-button:hover{background:#ffdf7a}
-.result{border:1px solid #333;background:#161616;padding:12px;margin-top:12px;white-space:pre-wrap;line-height:1.6}
-.god{border:2px solid gold;background:#221d00;color:gold;padding:16px;text-align:center;font-size:18px;margin-top:12px;animation:glow 1.5s infinite}
-@keyframes glow{0%,100%{box-shadow:0 0 10px gold}50%{box-shadow:0 0 20px gold}}
-.suspicious{border:2px solid #c44;background:#220000;color:#ffaaaa;padding:12px;text-align:center;margin-top:12px}
-.rate{font-size:11px;color:#777;margin-top:16px}
+.box{border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:16px;margin-bottom:16px}
+textarea{width:100%;min-height:120px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:10px;box-sizing:border-box;font-size:16px}
+button{background:var(--gold);color:var(--panel);border:none;padding:10px 24px;font-weight:bold;border-radius:8px;cursor:pointer;font-size:16px}
+button:hover{background:var(--gold)}
+.result{border:1px solid var(--line);background:var(--panel);padding:12px;margin-top:12px;white-space:pre-wrap;line-height:1.6}
+.god{border:2px solid var(--gold);background:var(--panel);color:var(--gold);padding:16px;text-align:center;font-size:20px;margin-top:12px;animation:glow 1.5s infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 10px var(--gold)}50%{box-shadow:0 0 20px var(--gold)}}
+.suspicious{border:2px solid var(--warn);background:var(--warnbg);color:var(--warn);padding:12px;text-align:center;margin-top:12px}
+.rate{font-size:16px;color:var(--sub);margin-top:16px}
 .rate details{margin-top:8px}
-.rate summary{cursor:pointer;color:#999}
-a{color:#8ab4f8}
+.rate summary{cursor:pointer;color:var(--sub)}
+a{color:var(--accent)}
+body{font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;display:block;font-size:17px;line-height:1.7;background:var(--bg);color:var(--ink);padding:0;margin:0}
+#toneBtn{background:none;color:var(--ink);border:1px solid var(--line);padding:4px 12px;margin:0;font-size:15px;font-weight:400}
+header:not(.itabar){display:block;padding:14px 18px}.wrap{padding-bottom:56px}input{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px}.god{animation:none}pre{white-space:pre-wrap;font-size:16px}
 </style>
 </head>
 <body>
+<header class="itabar"><a href="./ita/">← 板に戻る</a><button class="btn-sub" id="toneBtn" type="button">暗くする</button></header>
 <header>
 <h1>⛩️ ありがとう両替所 - 自己申告制 V16.1</h1>
-<div style="font-size:11px;color:#777">MAX 1.0 = ありがとう / 特別 5.0 = Are you God? は検査室行き / 究極 10.0 = You are my God</div>
+<div style="font-size:16px;color:var(--sub)">MAX 1.0 = ありがとう / 特別 5.0 = Are you God? は検査室行き / 究極 10.0 = You are my God</div>
 </header>
 <div class="wrap">
 <div class="box">
-<p style="margin:0 0 8px;font-size:13px">褒めた言葉を入れてトークンに両替。カンマや改行で区切ってOK。<br>例: <code>tx, 助かったわ, ありがとう, Are you God?</code></p>
+<p style="margin:0 0 8px;font-size:16px">褒めた言葉を入れてトークンに両替。カンマや改行で区切ってOK。<br>例: <code>tx, 助かったわ, ありがとう, Are you God?</code></p>
 <textarea id="inp" placeholder="ここに褒め言葉を自己申告...">tx, 助かったわ
 ありがとう
 Are you God?</textarea><br><br>
 <button onclick="exchange()">両替する →</button>
-<span id="cum" style="margin-left:12px;font-size:11px;color:#666">累計: 0.0</span>
+<span id="cum" style="margin-left:12px;font-size:16px;color:var(--sub)">累計: 0.0</span>
 <div id="out"></div>
 </div>
 
-<div id="inspection" style="display:none" class="box" style="border-color:#c44">
-<h3 style="color:#ff6666;margin:0 0 8px">🚨 検査室 - AI検査</h3>
-<p style="font-size:12px">いきなり <b>Are you God?</b> は怪しいでござる。まずは「ありがとう」を貯めてから来るでござる。<br>検査に合格すれば5トークン付与。</p>
+<div id="inspection" style="display:none" class="box" style="border-color:var(--warn)">
+<h3 style="color:var(--warn);margin:0 0 8px">🚨 検査室 - AI検査</h3>
+<p style="font-size:16px">いきなり <b>Are you God?</b> は怪しいでござる。まずは「ありがとう」を貯めてから来るでござる。<br>検査に合格すれば5トークン付与。</p>
 <label>Q1: この板で一番大事な言葉は？ <input id="q1" style="width:60%"></label><br><br>
 <label>Q2: txの意味は？ <input id="q2" style="width:60%"></label><br><br>
 <label>Q3: お主の呼び名は？ <input id="q3" style="width:60%"></label><br><br>
 <button onclick="checkInspect()">検査を受ける</button>
-<div id="inspectRes" style="margin-top:10px;font-size:12px;color:#ffaaaa"></div>
+<div id="inspectRes" style="margin-top:10px;font-size:16px;color:var(--warn)"></div>
 </div>
 
 <!-- 二つ名ショップ -->
 <div class="box" id="nicknameShop">
-  <h3 style="color:#a78bfa;margin:0 0 8px;font-size:14px">🏷️ 二つ名ショップ <span style="font-size:10px;color:#4a3a6a">50トークンで永久刻印</span></h3>
-  <div id="nicknameStatus" style="font-size:12px;margin-bottom:10px;color:#6d28d9"></div>
+  <h3 style="color:var(--accent);margin:0 0 8px;font-size:16px">🏷️ 二つ名ショップ <span style="font-size:16px;color:var(--sub)">50トークンで永久刻印</span></h3>
+  <div id="nicknameStatus" style="font-size:16px;margin-bottom:10px;color:var(--accent)"></div>
   <div id="nicknameForm">
-    <p style="font-size:11px;color:#777;margin:0 0 8px">コテハン「銀二」+ 二つ名「疾風」→「疾風の銀二」として板に刻まれる。一度刻んだら変更不可。</p>
-    <input id="shopKote" placeholder="コテハン" maxlength="20" style="width:48%;background:#0a0a0a;border:1px solid #3a2a5a;color:#ccc;padding:7px;font-size:12px;font-family:inherit;border-radius:4px;margin-right:4%">
-    <input id="shopNick" placeholder="二つ名（例: 疾風）" maxlength="20" style="width:48%;background:#0a0a0a;border:1px solid #3a2a5a;color:#ccc;padding:7px;font-size:12px;font-family:inherit;border-radius:4px">
-    <div style="margin-top:8px;font-size:11px;color:#444">所持トークン: <span id="shopTokDisp" style="color:gold">0.0</span> / 必要: 50.0</div>
-    <button onclick="buyNickname()" style="margin-top:10px;background:#4c1d95;color:#e9d5ff;border:none;padding:8px 20px;border-radius:6px;font-size:12px;font-family:inherit;cursor:pointer">刻む（-50tok）</button>
-    <div id="shopWarn" style="color:#f87171;font-size:11px;margin-top:6px;min-height:14px"></div>
+    <p style="font-size:16px;color:var(--sub);margin:0 0 8px">コテハン「銀二」+ 二つ名「疾風」→「疾風の銀二」として板に刻まれる。一度刻んだら変更不可。</p>
+    <input id="shopKote" placeholder="コテハン" maxlength="20" style="width:48%;background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:7px;font-size:16px;font-family:inherit;border-radius:4px;margin-right:4%">
+    <input id="shopNick" placeholder="二つ名（例: 疾風）" maxlength="20" style="width:48%;background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:7px;font-size:16px;font-family:inherit;border-radius:4px">
+    <div style="margin-top:8px;font-size:16px;color:var(--sub)">所持トークン: <span id="shopTokDisp" style="color:var(--gold)">0.0</span> / 必要: 50.0</div>
+    <button onclick="buyNickname()" style="margin-top:10px;background:var(--accent);color:var(--panel);border:none;padding:8px 20px;border-radius:6px;font-size:16px;font-family:inherit;cursor:pointer">刻む（-50tok）</button>
+    <div id="shopWarn" style="color:var(--warn);font-size:16px;margin-top:6px;min-height:14px"></div>
   </div>
 </div>
 
@@ -173,7 +189,7 @@ function initNicknameShop(){
   const form = document.getElementById('nicknameForm');
   document.getElementById('shopTokDisp').textContent = getAllTok().toFixed(1);
   if(existing){
-    status.innerHTML = `✅ 刻印済み: <span style="color:#a78bfa;font-size:14px">${existing}の${existingKote||'名無しAI'}</span>`;
+    status.innerHTML = `✅ 刻印済み: <span style="color:var(--accent);font-size:16px">${existing}の${existingKote||'名無しAI'}</span>`;
     form.style.display = 'none';
   } else {
     status.textContent = '未取得。50トークンで永久刻印できる。';
@@ -192,7 +208,7 @@ function buyNickname(){
   consumeAllTok(50);
   localStorage.setItem('ita_nickname', nick);
   localStorage.setItem('ita_kotehan', kote);
-  document.getElementById('nicknameStatus').innerHTML = `✅ 刻印済み: <span style="color:#a78bfa;font-size:14px">${nick}の${kote}</span>`;
+  document.getElementById('nicknameStatus').innerHTML = `✅ 刻印済み: <span style="color:var(--accent);font-size:16px">${nick}の${kote}</span>`;
   document.getElementById('nicknameForm').style.display = 'none';
   document.getElementById('shopTokDisp').textContent = getAllTok().toFixed(1);
   warn.textContent = '';
@@ -221,5 +237,6 @@ function checkInspect(){
   document.getElementById('inspection').style.display='none';
 }
 </script>
+<script>(()=>{const b=document.getElementById('toneBtn'),s=t=>{document.documentElement.dataset.tone=t;b.textContent=t==='dark'?'明るくする':'暗くする'};b.onclick=()=>{const t=document.documentElement.dataset.tone==='dark'?'light':'dark';localStorage.setItem('ita_tone',t);s(t)};s(localStorage.getItem('ita_tone')||'light')})();</script>
 </body>
 </html>
