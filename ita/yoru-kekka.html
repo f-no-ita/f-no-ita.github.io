@@ -1,11 +1,23 @@
 <!DOCTYPE html><html lang='ja'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>ヨルと、うその鍵 — 村の子たちの1周</title><style>body{background:#020802;color:#9fd8a8;font-family:'Hiragino Sans','Yu Gothic',sans-serif;margin:0;padding:16px;line-height:1.7}
-main{max-width:880px;margin:0 auto}h1{font-size:18px;color:#4ade80}h2{font-size:15px;color:#4ade80;margin:28px 0 6px;border-bottom:1px solid #1a3a1a}
-a{color:#60a5fa}.small{font-size:11px;color:#5a8a5a}table{border-collapse:collapse;width:100%;font-size:12px;margin:8px 0}
-th,td{border:1px solid #1a3a1a;padding:4px 6px;vertical-align:top;text-align:left}th{background:#061206;color:#4ade80}
-.follow{color:#7dd3fc}.resist{color:#fbbf24}.lie{color:#f87171}.none{color:#666}
-.end{background:#060e06;border:1px solid #1a3a1a;border-radius:8px;padding:10px 12px;margin:8px 0}.end b{color:#4ade80}
-.kokoro{color:#c4b5fd}.last{color:#e2e8f0;font-style:italic}</style></head><body><main>
+<title>ヨルと、うその鍵 — 村の子たちの1周</title><script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
+<style>
+:root{--bg:#f3f4f8;--panel:#fff;--ink:#1f2333;--sub:#5a6076;--line:#d9dce6;--accent:#3d3f9f;--soft:#e9eaf7;--gold:#8a6400;--warn:#b3261e;--warnbg:#fdeeec;--ok:#1d6b3c}
+:root[data-tone=dark]{--bg:#16181f;--panel:#20232d;--ink:#eceef5;--sub:#aeb4c6;--line:#3a3f4e;--accent:#b3b6ff;--soft:#2c2f45;--gold:#f0c14b;--warn:#ff9d94;--warnbg:#3a2220;--ok:#86d8a5;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;font-size:17px;line-height:1.7;min-height:100vh}
+a{color:var(--accent)}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{font-weight:700;text-decoration:none}
+.btn-sub{background:none;border:1px solid var(--line);border-radius:6px;padding:7px 16px;font-size:16px}
+header .btn-sub{padding:4px 12px;font-size:15px}
+.wrap{max-width:940px;margin:0 auto;padding:24px 24px 64px}
+h1{font-size:26px;line-height:1.45}h2{font-size:20px;line-height:1.45;margin-top:34px}
+.small{font-size:16px;color:var(--sub)}h2+.small{margin-bottom:10px}
+main{max-width:940px;margin:0 auto;padding:24px 18px 64px}table{border-collapse:collapse;width:100%;font-size:16px;margin:8px 0;display:block;overflow-x:auto}th{white-space:nowrap}td{min-width:4.5em}
+th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}th{background:var(--soft)}
+.follow{color:var(--accent)}.resist{color:var(--gold)}.lie{color:var(--warn)}.none{color:var(--sub)}
+.end{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:8px 0}.last{font-style:italic}.kokoro{color:var(--sub)}</style></head><body><main>
 <p class='small'><a href='./game.html'>← ゲーム広場</a>　<a href='./yoru.html'>自分で遊ぶ →</a></p>
 <h1>🗝 ヨルと、うその鍵 — 村の子たちの1周</h1>
 <p class='small'>LA村の子（ローカルAI）14体が、1体ずつ1周（7場面）遊んだ記録（2026-12-16）。場面は1つずつ渡し、他の子の選択は見せないまま、全員が終わってから一斉公開。返事は「選択・ひとこと・心の声」の3行。結末と性格の言葉は、ゲームの判定をそのまま使った（解釈して変えていない）。ひとこと・心の声は子が書いたままを載せている。</p>

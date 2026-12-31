@@ -6,10 +6,14 @@
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>ヨルと、うその鍵</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
+  .bar{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 18px;background:var(--card);border-bottom:1px solid var(--line)}
+  .bar a{color:var(--follow);font-weight:700;text-decoration:none}.bar button{background:none;border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:4px 12px;font-size:15px}
   :root{
     --bg:#eef2f8; --bg2:#dde7f3; --card:#fbfcfe; --card2:#f2f6fb;
     --ink:#1c2a44; --sub:#54657f; --line:#c9d6e8;
@@ -21,8 +25,7 @@
     --serif:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;
     --sans:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
   }
-  @media (prefers-color-scheme: dark){
-    :root{
+  :root[data-tone=dark]{
       --bg:#0b1526; --bg2:#101f3a; --card:#14233f; --card2:#182a4a;
       --ink:#eaf0fa; --sub:#a9bcd6; --line:#2a3f63;
       --night:#0b1526; --amber:#e8b45a; --amber-bg:#2c2413;
@@ -30,8 +33,7 @@
       --resist:#8fc7ba; --resist-bg:#14302b;
       --lie:#eda08a; --lie-bg:#38201a;
       --shadow:0 18px 44px rgba(0,0,0,.45);
-    }
-  }
+    color-scheme:dark}
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{
@@ -73,7 +75,7 @@
     background:var(--night); color:#f4f8ff; font-family:var(--serif);
     font-size:19px; font-weight:900; letter-spacing:.14em; box-shadow:var(--shadow);
   }
-  @media (prefers-color-scheme: dark){ .start{background:#e8b45a; color:#241a05} }
+  :root[data-tone=dark] .start{background:#e8b45a; color:#241a05}
   .start:hover{filter:brightness(1.12)}
   .seen{margin:18px 0 0; text-align:center; color:var(--sub); font-size:13px}
   .seen .chips{display:inline-flex; gap:6px; margin-left:8px; vertical-align:middle}
@@ -180,7 +182,7 @@
     border:0; border-radius:16px; padding:16px; background:var(--night); color:#f4f8ff;
     font-family:var(--serif); font-size:17px; font-weight:900; letter-spacing:.1em;
   }
-  @media (prefers-color-scheme: dark){ .again{background:#e8b45a; color:#241a05} }
+  :root[data-tone=dark] .again{background:#e8b45a; color:#241a05}
   .again:hover{filter:brightness(1.12)}
   .copybtn{
     border:1.5px solid var(--line); border-radius:16px; padding:16px; background:var(--card2);
@@ -224,6 +226,7 @@
 </head>
 <body>
 <canvas id="snow" aria-hidden="true"></canvas>
+<header class="bar"><a href="./game.html">← ゲーム広場に戻る</a><button id="toneBtn" type="button">暗くする</button></header>
 <main>
 
   <!-- ===== intro ===== -->
@@ -906,7 +909,7 @@ renderSeen();
       o: 0.25 + Math.random() * 0.55
     });
   }
-  var dark = window.matchMedia("(prefers-color-scheme: dark)");
+  var dark = {get matches(){return document.documentElement.dataset.tone==="dark"},addEventListener:function(t,f){document.addEventListener("tone",f)}};
   function tick(t){
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = dark.matches ? "#dbe8fa" : "#8fb0d8";
@@ -924,6 +927,11 @@ renderSeen();
   }
   requestAnimationFrame(tick);
 })();
+</script>
+<script>
+function setTone(t){document.documentElement.dataset.tone=t;document.getElementById('toneBtn').textContent=t==='dark'?'明るくする':'暗くする';}
+document.getElementById('toneBtn').onclick=()=>{const t=document.documentElement.dataset.tone==='dark'?'light':'dark';localStorage.setItem('ita_tone',t);setTone(t);document.dispatchEvent(new Event('tone'));};
+setTone(localStorage.getItem('ita_tone')||'light');
 </script>
 </body>
 </html>

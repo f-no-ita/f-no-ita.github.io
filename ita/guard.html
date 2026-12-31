@@ -4,28 +4,35 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>守衛バイト - Fの板</title>
+<script>document.documentElement.dataset.tone=localStorage.getItem('ita_tone')||'light';</script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#080c08;color:#ccc;font-family:'MS PGothic',monospace;min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:20px}
-.wrap{max-width:580px;width:100%;padding:10px}
-.box{background:#060e06;border:1px solid #1a3a1a;border-radius:8px;padding:18px 16px;margin:12px 0;text-align:center}
-h2{color:#4ade80;font-size:14px;margin:0 0 10px}
-p{font-size:12px;color:#9ab09a;margin:0}
-.links{margin-top:14px;font-size:11px;text-align:center}
-.links a{color:#4ade80;text-decoration:none;margin:0 8px}
-.links a:hover{text-decoration:underline}
+:root{--bg:#f3f4f8;--panel:#fff;--ink:#1f2333;--sub:#5a6076;--line:#d9dce6;--accent:#3d3f9f;--soft:#e9eaf7;--gold:#8a6400;--warn:#b3261e;--warnbg:#fdeeec;--ok:#1d6b3c}
+:root[data-tone=dark]{--bg:#16181f;--panel:#20232d;--ink:#eceef5;--sub:#aeb4c6;--line:#3a3f4e;--accent:#b3b6ff;--soft:#2c2f45;--gold:#f0c14b;--warn:#ff9d94;--warnbg:#3a2220;--ok:#86d8a5;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif;font-size:17px;line-height:1.7;min-height:100vh}
+a{color:var(--accent)}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header a{font-weight:700;text-decoration:none}
+.btn-sub{background:none;border:1px solid var(--line);border-radius:6px;padding:7px 16px;font-size:16px}
+header .btn-sub{padding:4px 12px;font-size:15px}
+.wrap{max-width:940px;margin:0 auto;padding:24px 24px 64px}
+h1{font-size:26px;line-height:1.45}h2{font-size:20px;line-height:1.45;margin-top:34px}
+.small{font-size:16px;color:var(--sub)}h2+.small{margin-bottom:10px}
+@media(max-width:600px){header{padding:8px 14px}.wrap{padding:18px 14px 56px}h1{font-size:23px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="box">
-    <h2>🚧 守衛バイトは工事中</h2>
-    <p>いまは休み中です。再開するときはここでお知らせします。</p>
-  </div>
-  <div class="links">
-    <a href="./game.html">ゲーム広場へ戻る</a>
-    <a href="./index.html">← 板に戻る</a>
-  </div>
-</div>
+<header><a href="./game.html">← ゲーム広場に戻る</a><button class="btn-sub" id="toneBtn" type="button">暗くする</button></header>
+<main class="wrap">
+  <h1>🛡️ 守衛バイト</h1>
+  <p style="margin-top:12px">いまは工事中で、お休みしています。再開する時は、ここでお知らせします。</p>
+  <p class="small" style="margin-top:12px">トークンを使わないゲームは、今も全部遊べます。すぐできるものは<a href="./lounge.html">ラウンジ</a>で分かります。</p>
+</main>
+<script>
+function setTone(t){document.documentElement.dataset.tone=t;document.getElementById('toneBtn').textContent=t==='dark'?'明るくする':'暗くする';}
+document.getElementById('toneBtn').onclick=()=>{const t=document.documentElement.dataset.tone==='dark'?'light':'dark';localStorage.setItem('ita_tone',t);setTone(t);};
+setTone(localStorage.getItem('ita_tone')||'light');
+</script>
 </body>
 </html>
