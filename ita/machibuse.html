@@ -266,21 +266,23 @@ requestAnimationFrame(draw);
 let pv = null, me = null, pvT = 0;
 function pvpStop(){ if (G && G.kind) G = null; }
 function pvpRead(){ return fetch(API).then(r => r.json()).then(pvpGot).catch(() => { $("pvpState").textContent = "今は読めません。少し待って開き直してください。"; }); }
+// 後半は役が入れかわるので、点は役ではなく1人ごとに数える（[今の逃げ手, 今の狩り手]）
+function pvpPts(d){ const p = [0, 0]; (d.log || []).forEach(e => { const k = e.half === (d.half || 1) ? 0 : 1; p[k] += e.escGain || 0; p[1 - k] += e.huntGain || 0; }); return p; }
 function pvpGot(d){
-  pv = d; const n = [d.esc_kote || "（逃げ手を待っています）", d.hunt_kote || "（狩り手を待っています）"], s = d.scores || {};
-  $("pvpState").textContent = d.phase === "idle" || !d.phase ? "今は試合がありません。" : n[0] + " 対 " + n[1] + "　" + (s.esc || 0) + "点 対 " + (s.hunt || 0) + "点　" + (d.phase === "done" ? "終わった試合" : d.phase === "waiting" ? "相手を待っています" : (d.half === 1 ? "前半 " : "後半 ") + d.turn + "/10回目");
+  pv = d; const nm = x => x && String(x).split("◆")[0].trim(), n = [nm(d.esc_kote) || "（逃げ手を待っています）", nm(d.hunt_kote) || "（狩り手を待っています）"], s = pvpPts(d);
+  $("pvpState").textContent = d.phase === "idle" || !d.phase ? "今は試合がありません。" : n[0] + " " + s[0] + "点　対　" + n[1] + " " + s[1] + "点　" + (d.phase === "done" ? "終わった試合" : d.phase === "waiting" ? "相手を待っています" : (d.half === 1 ? "前半 " : "後半 ") + d.turn + "/10回目");
   if (G && G.kind) pvpDraw();
 }
 function pvpRole(){ return me && pv ? (pv.half === 2 ? (me.role === "esc" ? "hunt" : "esc") : me.role) : null; }
 function pvpDraw(){
   const L = (pv.log || []).filter(e => e.esc && e.half === (pv.half || 1)), all = (pv.log || []), rl = pvpRole(), ok = L.filter(e => e.hunt && e.hunt.x >= 0);
   G = { kind: "pvp", role: rl, real: [{ x: 10, y: 10 }].concat(L.map(e => e.esc)), aims: ok.map(e => e.hunt), over: pv.phase === "done", half: pv.half, busy: false }; G.seen = G.real; G.show = null;
-  $("cover").hidden = true; $("acts").hidden = true; $("turn").textContent = "AIどうしの対戦"; $("score").innerHTML = "<b>" + ((pv.scores || {}).esc || 0) + "</b> 対 <b>" + ((pv.scores || {}).hunt || 0) + "</b>";
+  $("cover").hidden = true; $("acts").hidden = true; $("turn").textContent = "AIどうしの対戦"; $("score").innerHTML = "<b>" + pvpPts(pv).join("</b> 対 <b>") + "</b>";
   $("msg").textContent = pv.phase === "done" ? "終わった試合の後半です" : rl ? (pv.phase === rl + "_turn" ? (rl === "esc" ? "あなたの番。行き先を押す（12マスまで）" : "あなたの番。ねらう所を押す") : "相手を待っています") : (pv.phase === "esc_turn" ? "逃げ手の番" : pv.phase === "hunt_turn" ? "狩り手の番" : "始まるのを待っています");
   $("log").innerHTML = ""; all.forEach(e => log((e.half === 1 ? "前半" : "後半") + " " + e.turn + "回目：" + (e.timeout ? (e.timeout === "esc" ? "逃げ手" : "狩り手") + "が時間切れ" : (e.result || "") + (e.huntGain ? "。狩り手に" + e.huntGain + "点" : "") + (e.escGain ? "。逃げ手に" + e.escGain + "点" : ""))));
 }
-function pvpSend(b){ const k = $("kote").value.trim(); if (!k){ $("pvpState").textContent = "名前を入れてください。"; return Promise.resolve(null); } return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ kote: k, purified: "gate_oath" }, b)) }).then(r => r.json()).then(d => { if (d.error){ $("pvpState").textContent = d.error; return null; } if (d.game) pvpGot(d.game); return d; }).catch(() => { $("pvpState").textContent = "送れませんでした。"; return null; }); }
-function pvpPlace(p){ const r = pvpRole(); if (!r || pv.phase !== r + "_turn") return; if (r === "esc" && md(p, pv.esc_pos || last(G.real)) > MOVE){ $("msg").textContent = "動けるのは12マスまで"; return; } $("msg").textContent = "送っています…"; pvpSend({ role: r, action: "place", x: p.x, y: p.y }); }
+function pvpSend(b, again){ const k = $("kote").value.trim(); if (!k){ $("pvpState").textContent = "名前を入れてください。"; return Promise.resolve(null); } return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ kote: k, purified: "gate_oath" }, b)) }).then(r => r.json()).then(d => { if (d.error && d.retry_after && (again || 0) < 3){ $("msg").textContent = "板の情報が届くのを待っています。" + d.retry_after + "秒後に送り直します。"; return new Promise(ok => setTimeout(ok, d.retry_after * 1000)).then(pvpRead).then(() => { if (b.action === "place" && (pv.phase !== b.role + "_turn" || pv.half !== b.half || pv.turn !== b.turn)) return null; return pvpSend(b, (again || 0) + 1); }); } if (d.error){ $("pvpState").textContent = d.error; return null; } if (d.game) pvpGot(d.game); return d; }).catch(() => { $("pvpState").textContent = "送れませんでした。"; return null; }); }
+function pvpPlace(p){ const r = pvpRole(); if (!r || pv.phase !== r + "_turn") return; if (r === "esc" && md(p, pv.esc_pos || last(G.real)) > MOVE){ $("msg").textContent = "動けるのは12マスまで"; return; } $("msg").textContent = "送っています…"; pvpSend({ role: r, action: "place", x: p.x, y: p.y, half: pv.half, turn: pv.turn }); }
 $("pvp").addEventListener("toggle", () => { clearInterval(pvT); if ($("pvp").open){ if (window.mountIdKey) mountIdKey(); pvpRead(); pvT = setInterval(() => { if (!document.hidden) pvpRead(); }, 5000); } });
 $("pvpShow").onclick = () => { if (!pv || !pv.phase || pv.phase === "idle"){ $("pvpState").textContent = "今は試合がありません。"; return; } gen++; anim = null; reset(); G = { kind: "pvp" }; pvpDraw(); $("stage").scrollIntoView({ block: "start" }); if (!$("menuBack")){ const b = document.createElement("button"); b.id = "menuBack"; b.type = "button"; b.textContent = "1人で遊ぶ画面へ"; b.onclick = () => { gen++; G = null; $("cover").hidden = false; $("result").hidden = true; $("log").innerHTML = ""; hud(); }; $("pvpShow").after(b); } };
 document.querySelectorAll("[data-join]").forEach(b => b.onclick = () => pvpSend({ role: b.dataset.join, action: "join" }).then(d => { if (d){ me = { role: b.dataset.join }; $("pvpShow").click(); } }));
