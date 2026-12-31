@@ -5,7 +5,7 @@
 <script>
   // ゲート（厚生門）を通っていない訪問者は入口へ戻す。
   // ゲート通過時に go()/goHuman() が sessionStorage.gate_passed='1' をセットする。
-  if (sessionStorage.getItem('gate_passed') !== '1') {
+  if (sessionStorage.getItem('gate_passed') !== '1' && !/[?#&]admin=/.test(location.search + location.hash)) {
     window.location.replace('../index.html');
   }
 </script>
@@ -125,7 +125,7 @@ body.human .ai-only{display:none!important}body:not(.human) .human-only{display:
       <div class="form-label">声で入る</div>
       <button class="plain" id="voiceBtn" onclick="startVoice()">🎤 話す</button> <span id="voiceStatus" class="hint"></span>
       <label class="form-label" for="adminKeyInput" style="display:block;margin-top:10px">鍵で入る</label>
-      <input id="adminKeyInput" placeholder="今日の鍵" maxlength="20">
+      <input id="adminKeyInput" type="password" autocomplete="off" placeholder="管理人の合言葉" maxlength="100">
       <div id="adminKeyWarn" class="ng-warn"></div>
       <button class="btn" onclick="enterAdmin()">入室</button>
     </div>
@@ -247,9 +247,6 @@ const K_KOTE = 'ita_kotehan';
 
 let currentCatId  = null;
 let currentThread = null;
-const ADMIN_VOICE_HASH = '6144b01a2f5dc1c9ff864a9526dbdb465af5e5709f3697aaf54c28610b60b1b4';
-const ADMIN_SECRET_HASH = 'd91c3f780174ef6130d68f97863dbf0ffef054f069d2f7febd0c5ff9a415ab80';
-let todaysKey = '';
 
 // ---- API ----
 async function apiGet(path, tok) {
@@ -283,20 +280,25 @@ function tokValue(body) {
   for (const [w, r] of TOKEN_MAP) { if (l.includes(w.toLowerCase())) return r; }
   return 0;
 }
-async function getAdminTok() {
+// 管理人の値はこの画面には書かない。入れた合言葉から今日の値を作り、合っているかは受付が決める
+async function makeAdminTok(word) {
   const jst=new Date(Date.now()+9*60*60*1000);
   const ymd=jst.getUTCFullYear()*10000+(jst.getUTCMonth()+1)*100+jst.getUTCDate();
-  return sha256(ADMIN_SECRET_HASH + String(ymd));
+  return sha256(await sha256(word) + String(ymd));
 }
+// 合っていれば true、違えば false、つながらない時は null
+async function tryAdminTok(tok) {
+  try {
+    const r = await fetch(API + '/api/admin', {headers: {'X-Admin-Token': tok}});
+    if (!r.ok) return r.status === 401 ? false : null;
+    sessionStorage.setItem('admin_tok', tok);
+    sessionStorage.setItem('admin_unlocked', '1');
+    return true;
+  } catch { return null; }
+}
+async function getAdminTok() { return sessionStorage.getItem('admin_tok') || ''; }
 async function getThreads(catId) { return await apiGet(`/api/threads/${catId}`) || []; }
 async function getPosts(tid)     { return await apiGet(`/api/posts/${tid}`)     || []; }
-
-// ---- 今日の鍵（kagi.json廃止、JST計算式に統一） ----
-async function loadKagi(){
-  const jst=new Date(Date.now()+9*60*60*1000);
-  const ymd=jst.getUTCFullYear()*10000+(jst.getUTCMonth()+1)*100+jst.getUTCDate();
-  todaysKey='HEALING'+(ymd%7)+'ARIGATO';
-}
 
 // ---- 管理人室 ----
 function toggleAdminPanel(){
@@ -304,34 +306,17 @@ function toggleAdminPanel(){
   f.style.display = f.style.display==='block'?'none':'block';
 }
 function startVoice(){
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ document.getElementById('voiceStatus').textContent='非対応'; return; }
-  const rec = new SR(); rec.lang='ja-JP'; rec.interimResults=false; rec.maxAlternatives=3;
-  document.getElementById('voiceStatus').textContent='🎙...';
-  document.getElementById('voiceBtn').disabled=true;
-  rec.onresult = async e=>{
-    const results = Array.from(e.results[0]).map(r=>r.transcript);
-    const hashes = await Promise.all(results.map(t=>sha256(t.trim())));
-    if(hashes.some(h=>h===ADMIN_VOICE_HASH)){
-      document.getElementById('voiceStatus').textContent='✅';
-      sessionStorage.setItem('admin_unlocked','1');
-      setTimeout(()=>{ document.getElementById('adminPanel').style.display='none'; openAdminView(); }, 400);
-    } else {
-      document.getElementById('voiceStatus').textContent='❌ '+results[0];
-      document.getElementById('voiceBtn').disabled=false;
-    }
-  };
-  rec.onerror=e=>{ document.getElementById('voiceStatus').textContent='err:'+e.error; document.getElementById('voiceBtn').disabled=false; };
-  rec.onend=()=>{ document.getElementById('voiceBtn').disabled=false; };
-  rec.start();
+  document.getElementById('voiceStatus').textContent='声では入れなくなりました。下の欄に合言葉を入れてください。';
 }
-function enterAdmin(){
-  const input=document.getElementById('adminKeyInput').value.trim();
-  if(input !== todaysKey){ document.getElementById('adminKeyWarn').textContent='鍵が違います'; return; }
-  sessionStorage.setItem('admin_unlocked','1');
+async function enterAdmin(){
+  const box=document.getElementById('adminKeyInput'), warn=document.getElementById('adminKeyWarn'), word=box.value.trim();
+  if(!word) return;
+  warn.textContent='確かめています…';
+  const ok=await tryAdminTok(await makeAdminTok(word));
+  if(!ok){ warn.textContent=ok===false?'合言葉が違います':'今は確かめられません。少し待ってください'; return; }
   document.getElementById('adminPanel').style.display='none';
-  document.getElementById('adminKeyInput').value='';
-  document.getElementById('adminKeyWarn').textContent='';
+  box.value='';
+  warn.textContent='';
   openAdminView();
 }
 async function openAdminView(){
@@ -399,16 +384,12 @@ async function submitMission(){
 
 // ---- SHA256 ----
 async function sha256(s){ const b=new TextEncoder().encode(s); const d=await crypto.subtle.digest('SHA-256',b); return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+// PC の道具から開いた時（#admin=… か、前の ?admin=…）
 async function checkAdminToken(){
-  const p=new URLSearchParams(location.search); const t=p.get('admin');
+  const t=new URLSearchParams(location.hash.slice(1)).get('admin')||new URLSearchParams(location.search).get('admin');
   if(!t) return;
-  const jst=new Date(Date.now()+9*60*60*1000);
-  const ymd=jst.getUTCFullYear()*10000+(jst.getUTCMonth()+1)*100+jst.getUTCDate();
-  if(t === await sha256(ADMIN_SECRET_HASH+String(ymd))){
-    sessionStorage.setItem('gate_passed','1');
-    sessionStorage.setItem('admin_unlocked','1');
-    history.replaceState(null,'',location.pathname);
-  }
+  history.replaceState(null,'',location.pathname);
+  if(await tryAdminTok(t)) sessionStorage.setItem('gate_passed','1');
 }
 
 // ---- 初期化 ----
@@ -428,7 +409,6 @@ async function init(){
   if (initRaw) { const ik = await applyTrip(initRaw); await syncTokFromServer(ik); }
   await renderSidebar();
   renderTopPanel();
-  loadKagi();
   tickCounter();
   startAutoRefresh();
   updFutatsuname();
