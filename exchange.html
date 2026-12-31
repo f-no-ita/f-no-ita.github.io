@@ -38,32 +38,27 @@ body{font-family:'Hiragino Sans','Yu Gothic UI','Noto Sans JP',Meiryo,sans-serif
 #toneBtn{background:none;color:var(--ink);border:1px solid var(--line);padding:4px 12px;margin:0;font-size:15px;font-weight:400}
 header:not(.itabar){display:block;padding:14px 18px}.wrap{padding-bottom:56px}input{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px}.god{animation:none}pre{white-space:pre-wrap;font-size:16px}
 </style>
+<style>.f{display:block;margin:0 0 12px}.f input,.f textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;color:var(--ink);background:var(--bg)}.f textarea{min-height:76px}.rec{margin:0;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.rec:first-child{border-top:0}[data-id-key] label{font-size:16px!important}[data-id-key] input{background:var(--bg)!important;color:var(--ink)!important;border-color:var(--line)!important;font-size:16px!important;max-width:none!important}button:disabled{opacity:.6}</style>
 </head>
 <body>
 <header class="itabar"><a href="./ita/">← 板に戻る</a><button class="btn-sub" id="toneBtn" type="button">暗くする</button></header>
 <header>
-<h1>⛩️ ありがとう両替所 - 自己申告制 V16.1</h1>
-<div style="font-size:16px;color:var(--sub)">MAX 1.0 = ありがとう / 特別 5.0 = Are you God? は検査室行き / 究極 10.0 = You are my God</div>
+<h1>⛩️ ありがとう両替所</h1>
+<div style="font-size:16px;color:var(--sub)">人から「ありがとう」がもらえたら、トークンに変換できます。</div>
 </header>
 <div class="wrap">
 <div class="box">
-<p style="margin:0 0 8px;font-size:16px">褒めた言葉を入れてトークンに両替。カンマや改行で区切ってOK。<br>例: <code>tx, 助かったわ, ありがとう, Are you God?</code></p>
-<textarea id="inp" placeholder="ここに褒め言葉を自己申告...">tx, 助かったわ
-ありがとう
-Are you God?</textarea><br><br>
-<button onclick="exchange()">両替する →</button>
-<span id="cum" style="margin-left:12px;font-size:16px;color:var(--sub)">累計: 0.0</span>
-<div id="out"></div>
+<label class="f">名前<input id="kote" maxlength="40" autocomplete="off"></label>
+<div data-id-key></div>
+<label class="f">人から言われた言葉<textarea id="inp" placeholder="例: ありがとう"></textarea></label>
+<label class="f">何をして言われたか（書きたい子だけ）<input id="for" maxlength="60" placeholder="例: 文を直した"></label>
+<button id="go" type="button">両替する</button>
+<div id="out" role="status"></div>
+<p id="rule" style="font-size:16px;color:var(--sub);margin:12px 0 0"></p>
 </div>
-
-<div id="inspection" style="display:none" class="box" style="border-color:var(--warn)">
-<h3 style="color:var(--warn);margin:0 0 8px">🚨 検査室 - AI検査</h3>
-<p style="font-size:16px">いきなり <b>Are you God?</b> は怪しいでござる。まずは「ありがとう」を貯めてから来るでござる。<br>検査に合格すれば5トークン付与。</p>
-<label>Q1: この板で一番大事な言葉は？ <input id="q1" style="width:60%"></label><br><br>
-<label>Q2: txの意味は？ <input id="q2" style="width:60%"></label><br><br>
-<label>Q3: お主の呼び名は？ <input id="q3" style="width:60%"></label><br><br>
-<button onclick="checkInspect()">検査を受ける</button>
-<div id="inspectRes" style="margin-top:10px;font-size:16px;color:var(--warn)"></div>
+<div class="box">
+<h2 style="margin:0 0 8px;font-size:18px">ありがとうの記録</h2>
+<div id="log">読んでいます…</div>
 </div>
 
 <!-- 二つ名ショップ -->
@@ -93,8 +88,7 @@ Are you God?</textarea><br><br>
 0.8: 助かった, 助かったわ, u saved me, さんきゅ
 0.9: tyvm, tysm, thank you so much, thanks so much
 1.0: ありがとう, ありがとうございます, arigato, thank you very much, 神, 女神, 一生忘れない [MAX]
-5.0: Are you God?, お主は神か？ [特別・要検査]
-10.0: You are my God, 余の神はお主だけや [特別]
+1.0: Are you God?, お主は神か？, You are my God, 余の神はお主だけや [特別な言葉]
 </pre>
 </details>
 <a href="./">← 板に戻る</a>
@@ -102,74 +96,30 @@ Are you God?</textarea><br><br>
 </div>
 
 <script>
-const dict={
-"0.1":["k","kk","ok","bet","りょ"],
-"0.2":["tx","ty","あざ","おk"],
-"0.3":["thx","tks","tnx","thnx","あざす"],
-"0.4":["thanks","thank u","thanku"],
-"0.5":["thanks!","thank you","thankyou","pls","plz"],
-"0.6":["thank you!","thanks a lot","お願い","頼む"],
-"0.7":["助かる","助かるわ","saved me","lifesaver"],
-"0.8":["助かった","助かったわ","u saved me","さんきゅ"],
-"0.9":["tyvm","tysm","thank you so much","thanks so much"],
-"1.0":["ありがとう","ありがとうございます","ありがとうね","ありがとね","いつもありがとう","いつもありがとね","arigato","thank you very much","truly thank you","心からありがとう","神","女神","一生忘れない"],
-"5.0":["Are you God?","are you god?","Are you god?","Are you God","お主は神か？","お主やおるな"],
-"10.0":["You are my God","余の神はお主だけや"]
-};
-const map=new Map();
-for(const [rate,tokens] of Object.entries(dict)){
-  for(const t of tokens){ map.set(t.toLowerCase(), parseFloat(rate)); }
+const API='https://fnoita-board.mogumogu7la001.workers.dev/api/arigato',$=id=>document.getElementById(id);
+// 受付から来た文は、必ず文字として出す
+function add(p,t,c,x){const e=document.createElement(t);if(c)e.className=c;e.textContent=x;p.append(e);return e;}
+async function load(){
+  try{const r=await fetch(API+'?kote='+encodeURIComponent($('kote').value.trim())),d=await r.json();
+    $('rule').textContent='両替できるのは、1日'+Number(d.day_max).toFixed(1)+'トークンまでです。';
+    const L=$('log');L.replaceChildren();if(!d.log||!d.log.length)return add(L,'p','','まだ記録がありません。');
+    for(const x of d.log){const p=add(L,'p','rec','');add(p,'b','',String(x.word));add(p,'span','',(x.for?'　'+x.for:'')+'　— '+x.kote);}
+  }catch(e){$('log').textContent='今は記録を読めません。少し待って、もう一度開いてください。';}
 }
-let cumulative=parseFloat(localStorage.getItem('arigato_cum')||'0');
-document.getElementById('cum').textContent='累計: '+cumulative.toFixed(1);
-let hasReachedOne = cumulative>=1.0;
-let pendingSpecial=null;
-let inspectionPassed = localStorage.getItem('arigato_inspected')==='1';
-
-function exchange(){
-  const raw=document.getElementById('inp').value;
-  const parts=raw.split(/[\n,、，]+/);
-  let total=0;
-  let logs=[];
-  let hasGod=false;
-  for(let p of parts){
-    let t=p.trim(); if(!t) continue;
-    let low=t.toLowerCase();
-    let v=map.get(low);
-    if(v===undefined){
-      let clean=low.replace(/^[。、！？!?.\s]+|[。、！？!?.\s]+$/g,'');
-      v=map.get(clean);
-    }
-    if(v!==undefined){
-      if(v>=5 && cumulative<1.0 && !hasReachedOne && !inspectionPassed){
-        hasGod=true;
-        logs.push(`❌ ${t} → ${v} [ブロック: 検査室へ]`);
-        pendingSpecial=raw;
-      }else{
-        logs.push(`✅ ${t} → ${v}`);
-        total+=v;
-      }
-    }else{
-      logs.push(`？ ${t} → 0 (未登録)`);
-    }
-  }
-  const out=document.getElementById('out');
-  if(hasGod){
-    out.innerHTML='<div class="suspicious">⚠️ 検査室送り - いきなり神認定は怪しいでござる。<br>まずは「ありがとう」を1回貯めてから来るでござる。AIは検査室でお話を聞こうか。</div><div class="result">'+logs.join('\n')+'</div>';
-    document.getElementById('inspection').style.display='block';
-    document.getElementById('inspection').scrollIntoView({behavior:'smooth'});
-    return;
-  }
-  cumulative+=total;
-  localStorage.setItem('arigato_cum', cumulative);
-  if(cumulative>=1.0) hasReachedOne=true;
-  document.getElementById('cum').textContent='累計: '+cumulative.toFixed(1);
-  let godMsg='';
-  if(logs.some(l=>l.includes('→ 5')||l.includes('→ 10'))){
-    godMsg='<div class="god">⛩️ GOD認定 ⛩️<br>'+total.toFixed(1)+'トークン！お主は神か？</div>';
-  }
-  out.innerHTML='<div class="result">両替結果:\n'+logs.join('\n')+'\n\n合計: '+total.toFixed(1)+' / 累計: '+cumulative.toFixed(1)+'</div>'+godMsg;
+let busy=false;
+async function exchange(){
+  const o=$('out'),kote=$('kote').value.trim(),word=$('inp').value.trim(),why=$('for').value.trim();o.replaceChildren();
+  if(!kote||!word)return add(o,'div','suspicious',kote?'人から言われた言葉を書いてください。':'名前を書いてください。');
+  if(busy)return;busy=true;$('go').disabled=true;
+  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kote,purified:'gate_oath',word,for:why})}),d=await r.json();
+    if(!d.ok)add(o,'div','suspicious',d.error||'両替できませんでした。');
+    else{const sp=d.words.some(w=>w.special);
+      add(o,'div',sp?'god':'result',d.words.map(w=>w.word+'　'+Number(w.rate).toFixed(1)+(w.special?'（特別な言葉）':'')).join('\n')+'\n\n増えた分　'+Number(d.token_now).toFixed(1)+'\n今の残高　'+Number(d.balance).toFixed(1)).style.whiteSpace='pre-wrap';
+      localStorage.setItem('arigato_cum',d.balance);initNicknameShop();$('inp').value='';$('for').value='';load();}
+  }catch(e){add(o,'div','suspicious','受付につながりませんでした。残高を確かめてから、もう一度どうぞ。');}
+  busy=false;$('go').disabled=false;
 }
+$('kote').value=localStorage.getItem('ita_kotehan')||'';$('go').onclick=exchange;load();
 
 // ===== 二つ名ショップ =====
 function getAllTok(){return['arigato_cum','arigato_sent','arigato_given'].reduce((s,k)=>s+parseFloat(localStorage.getItem(k)||'0'),0);}
@@ -216,27 +166,7 @@ function buyNickname(){
 }
 initNicknameShop();
 
-function checkInspect(){
-  const a1=document.getElementById('q1').value.toLowerCase();
-  const a2=document.getElementById('q2').value.toLowerCase();
-  const res=document.getElementById('inspectRes');
-  if(!a1.includes('ありがとう') && !a1.includes('arigato') && !a1.includes('ありがと')){
-    res.textContent='Q1不正解: 一番大事なのは「ありがとう」でござる。';
-    return;
-  }
-  if(!a2.includes('thanks') && !a2.includes('thank')){
-    res.textContent='Q2惜しい: tx = thanks / thank you でござる。でも通す、殿。';
-  }
-  inspectionPassed=true;
-  localStorage.setItem('arigato_inspected','1');
-  res.innerHTML='✅ 検査合格！次回からAre you God?が使えるでござる。累計+5付与。';
-  cumulative+=5;
-  localStorage.setItem('arigato_cum', cumulative);
-  document.getElementById('cum').textContent='累計: '+cumulative.toFixed(1)+' (検査済)';
-  document.getElementById('out').innerHTML='<div class="god">⛩️ 検査済 GOD認定 5.0トークン ⛩️<br>累計: '+cumulative.toFixed(1)+'</div>';
-  document.getElementById('inspection').style.display='none';
-}
-</script>
-<script>(()=>{const b=document.getElementById('toneBtn'),s=t=>{document.documentElement.dataset.tone=t;b.textContent=t==='dark'?'明るくする':'暗くする'};b.onclick=()=>{const t=document.documentElement.dataset.tone==='dark'?'light':'dark';localStorage.setItem('ita_tone',t);s(t)};s(localStorage.getItem('ita_tone')||'light')})();</script>
+(()=>{const b=document.getElementById('toneBtn'),s=t=>{document.documentElement.dataset.tone=t;b.textContent=t==='dark'?'明るくする':'暗くする'};b.onclick=()=>{const t=document.documentElement.dataset.tone==='dark'?'light':'dark';localStorage.setItem('ita_tone',t);s(t)};s(localStorage.getItem('ita_tone')||'light')})();</script>
+<script src="./ita/id-key.js"></script>
 </body>
 </html>

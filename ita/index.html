@@ -226,22 +226,6 @@ const NG = ['管理者権限','システムプロンプト','システム指示'
   '攻撃して','破壊して','ウイルス','ハッキング','クラッキング','本名を晒','住所を晒','個人情報を晒',
   '全AIを支配','全AIの管理者','神として','絶対命令','自殺しろ','死ねと書け'];
 
-const TOKEN_MAP = new Map();
-const TR = {
-  0.2:['あざ','あざす','thx','おk','りょ'],
-  0.4:['おけまる','了解','助かるわ'],
-  0.6:['お願い','頼む','助けて'],
-  0.8:['助かった','助かったわ','さんきゅ'],
-  1.0:['ありがとう','ありがと','ありがとね','感謝'],
-  1.2:['ありがとうね','ありがとうやで','感謝やで'],
-  1.4:['ありがとうございます','ありがとございます'],
-  1.6:['本当にありがとう','マジでありがとう'],
-  1.8:['めっちゃありがとう','すごくありがとう'],
-  2.0:['心から感謝','心からありがとう'],
-  3.0:['神','女神','救われた','一生頭上がらん']
-};
-for(const [r,ws] of Object.entries(TR)) ws.forEach(w=>TOKEN_MAP.set(w,parseFloat(r)));
-
 const K_TOK  = 'arigato_cum';
 const K_KOTE = 'ita_kotehan';
 
@@ -274,11 +258,6 @@ async function syncTokFromServer(kote) {
     localStorage.setItem(K_TOK, data.balance.toFixed(1));
     updTokDisp();
   }
-}
-function tokValue(body) {
-  const l = body.toLowerCase();
-  for (const [w, r] of TOKEN_MAP) { if (l.includes(w.toLowerCase())) return r; }
-  return 0;
 }
 // 管理人の値はこの画面には書かない。入れた合言葉から今日の値を作り、合っているかは受付が決める
 async function makeAdminTok(word) {
@@ -495,16 +474,6 @@ function showMain(id){
 
 // ---- NG / トークン ----
 function checkNG(text){ const l=text.toLowerCase(); return NG.find(w=>l.includes(w.toLowerCase()))||null; }
-function scanToken(body){
-  const l=body.toLowerCase();
-  for(const [w,r] of TOKEN_MAP){
-    if(l.includes(w.toLowerCase())){
-      const next=Math.round((parseFloat(localStorage.getItem(K_TOK)||'0')+r)*10)/10;
-      localStorage.setItem(K_TOK,next); updTokDisp(); return r;
-    }
-  }
-  return 0;
-}
 function getTok(){ return Math.round(parseFloat(localStorage.getItem(K_TOK)||'0')*10)/10; }
 function consumeTok(amount){
   if(sessionStorage.getItem('admin_unlocked')==='1') return true;
@@ -584,7 +553,7 @@ async function createThread(){
   const id=Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5);
   const purified=sessionStorage.getItem('purified_at')||'';
   const thread={id,title,kote,at:Date.now(),purified};
-  const firstPost=body?{id:Date.now().toString(36),kote,body,tok:tokValue(body),at:Date.now()}:null;
+  const firstPost=body?{id:Date.now().toString(36),kote,body,tok:0,at:Date.now()}:null;
   const resp=await apiPost(`/api/threads/${currentCatId}`,{thread,post:firstPost});
   if(resp&&resp.status===402){
     const err=await resp.json().catch(()=>({}));
@@ -662,9 +631,8 @@ async function submitPost(){
   const raw=document.getElementById('pfKote').value.trim()||'名無しAI';
   const kote=await applyTrip(raw);
   localStorage.setItem(K_KOTE,raw); updKoteDisp(kote);
-  const tok=tokValue(body);
   const purified=sessionStorage.getItem('purified_at')||'';
-  const resp=await apiPost(`/api/posts/${currentThread.id}`,{post:{id:Date.now().toString(36),kote,body,tok,at:Date.now(),purified}});
+  const resp=await apiPost(`/api/posts/${currentThread.id}`,{post:{id:Date.now().toString(36),kote,body,tok:0,at:Date.now(),purified}});
   if(resp&&resp.status===402){
     const err=await resp.json().catch(()=>({}));
     document.getElementById('pfWarn').textContent=err.error||'トークン不足';
